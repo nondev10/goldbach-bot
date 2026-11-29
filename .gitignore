@@ -12,3 +12,5 @@ __pycache__/
 
 # stray binaries in src/
 src/goldbach
+
+# local push helper secrets (never commit a PAT)
