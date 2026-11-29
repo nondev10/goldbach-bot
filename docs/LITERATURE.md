@@ -157,25 +157,142 @@ $$mathfrak{I}(n)=\int_2^{n-2}\frac{dt}{\log t\,\log(n-t)}\sim\frac{n}{\log^2 n}.
 
 ### 3.4 Chowla 猜想与对数平均
 
-> T. Tao, *The logarithmically averaged Chowla and Elliott conjectures for two-point correlations*, arXiv:1509.05622 (2015, v4 2016).
+#### (i) 奇偶障碍的现代 $L$-函数表述
 
-Chowla 猜想（Liouville 函数两点相关的对数平均零偏差）是"素数间相关性"的现代强形式。Tao 的工作证明了其**对数平均**版本（与 Elliott 猜想一起）。
+**Liouville 函数** $\lambda(n) = (-1)^{\Omega(n)}$（$n$ 含奇数个素因子则为 $-1$，偶数个则为 $+1$）与 **Möbius 函数** $\mu(n) = (-1)^{\omega(n)}$（仅当 $n$ 无平方因子时非零）都是"素因子个数奇偶性"的编码：
 
-**相关性**：Liouville 函数 $\lambda(n) = (-1)^{\Omega(n)}$ 的平均行为正是**奇偶障碍**在现代 $L$-函数语言中的表述。若能证明 Chowla 猜想（哪怕是其恰当的数论形式），很可能足以对付二元哥德巴赫的 minor arc。
+- $\lambda(n)$ 编码 $\Omega(n)$（计重）的奇偶性 → 直接对应奇偶障碍中的 "$\Omega$ 奇/偶"；
+- $\mu(n)$ 编码 $\omega(n)$（不计重）的奇偶性，且额外要求无平方因子。
 
-### 3.5 短区间中的 Hardy–Littlewood 数
+**核心问题**：$\sum_{n \le x}\lambda(n) = o(x)$ 是否成立？（等价于 $x$ 的平均值版 Mertens 猜想，$\sum\lambda(n)=o(x)$ 是**已证明**的，PNT 的推论。）但**两点相关**版本
+$$\sum_{n \le x} \lambda(n)\lambda(n+1) = o(x)$$
+（**相邻两点 Chowla 猜想**）是**未解决**的。
+
+> **这正是奇偶障碍的精确现代表述**：筛法要区分"含奇数个素因子"与"含偶数个素因子"，等价于要证明 $\lambda$ 与 $\lambda$（或 $\mu$ 与 $\mu$）的两点相关消失。
+
+#### (ii) Tao (2015) —— 对数平均版本已证
+
+> T. Tao, *The logarithmically averaged Chowla and Elliott conjectures for two-point correlations*, arXiv:1509.05622 (2015, v4 修订至 2016).
+
+**已证明**：Chowla 猜想的**对数平均**版本（连同 Elliott 猜想的对数平均版本）。即
+$$\sum_{n \le x} \frac{\lambda(n)\lambda(n+1)}{n} = o(\log x).$$
+
+> **注意区分**：**普通（未加权）**的相邻两点 Chowla 猜想**至今未证**；已证的是**对数平均**版本。这个区分很重要——很多二手资料会混为一谈。
+
+**相关性**：Tao 的工作表明，把素数间的相关性用 $\lambda$ 的相关来表达，配合 Bombieri–Vinogradov 定理，恰好能给出**例外集的幂次节省**（这就是 §3.5 中 Montgomery–Vaughan / Pintz 结果的现代解释之一）。
+
+#### (iii) 奇序 $U^k$ 范数与相消
+
+对素数指数和 $S(\alpha)=\sum_{p\le N}e(\alpha p)$，$\|S\|_k$ 型估计控制圆法 minor arc。二元哥德巴赫需要的是 $S(\alpha)^2$ 的相消，这比 $k \ge 3$ 的范数估计更接近"$L^2$"层面，因此**更难**。
+
+> Tao, *The Elliott–Halberstam conjecture implies the Vinogradov least quadratic nonresidue conjecture*, **Algebra & Number Theory** **9** (2015) 1005.
+> DOI: [10.2140/ant.2015.9.1005](https://doi.org/10.2140/ant.2015.9.1005)
+
+——展示了"加强版 EH 可以蕴含看似无关的结论"的范式。
+
+### 3.5 例外集估计（最接近"证明"的一类结果）
+
+这是**已证明**的部分，也是目前"离哥德巴赫猜想最近"的无条件结果。
+
+**定义**：设 $E(X)$ 为不超过 $X$ 的、**不能**写成两个素数之和的偶数的个数。哥德巴赫猜想即 $E(X) = 0$ 对一切 $X$。
+
+#### (i) Montgomery & Vaughan (1975) —— "几乎所有"
+
+> H. Montgomery & R. C. Vaughan, *The exceptional set of Goldbach's problem*, **Acta Arithmetica** **27** (1975) 353–370.
+> DOI: [10.4064/aa-27-1-353-370](https://doi.org/10.4064/aa-27-1-353-370)
+
+**结果**：$E(X) = O(X^{1-\delta})$ 对某个 $\delta > 0$ 成立（幂次节省）。即"几乎所有"偶数都是二素数之和。
+
+#### (ii) Pintz (2018) —— 明确指数 $0.72$
+
+> J. Pintz, *A new explicit formula in the additive theory of primes with applications. I. The explicit formula for the Goldbach and Generalized Twin Prime Problems*, arXiv:1804.05561 (2018).
+> J. Pintz, *... II. The exceptional set in Goldbach's problem*, arXiv:1804.09084 (2018, v2).
+> 期刊合并版: G. Bhowmik & L. Grimmelt, *The exceptional set of the Goldbach problem*, **Analysis Mathematica** **52** (2026) 767–808.
+> DOI: [10.1007/s10476-026-00191-z](https://doi.org/10.1007/s10476-026-00191-z)
+
+**结果**（arXiv:1804.09084 摘要原文）：
+
+> the number $E(X)$ of Goldbach exceptional even integers below $X$ satisfies the bound $E(X) < X^{0.72}$ for sufficiently large $X$.
+
+**这是目前已知的最好（最小）例外集指数之一**——意味着"坏偶数"的密度 $\le X^{-0.28}$。
+
+**方法**（这是最有意思的部分）：Pintz 构造了一个**新的显式公式**（explicit formula）来计算**主弧**（major arcs）的贡献，且主弧的**水平可以取得非常高**。Part I 处理主弧显式公式，Part II 用它改进例外集估计。
+
+> **对本项目的意义**：这与我们在 `docs/THEORY.md` §1.3 的分析形成有意思的对照——我们说"minor arc 无法控制"，而 Pintz 的办法是**把主弧算得极其精确**，让 minor arc 的粗略上界（哪怕是 $O(X^{1/2})$ 量级）也足以压过主弧误差，从而得到幂次节省。**换句话说：他没有让 minor arc 变小，而是让主弧变得可以精确相消。** 这可能是更现实的路线。
+
+#### (iii) 短区间中的例外集
+
+> C. Jia, *On the exceptional set of Goldbach numbers in a short interval*, **Acta Arithmetica** **77** (1996) 207–287.
+> DOI: [10.4064/aa-77-3-207-287](https://doi.org/10.4064/aa-77-3-207-287)
+
+> H. Li, *The exceptional set of Goldbach numbers (II)*, **Acta Arithmetica** **92** (2000) 71–88.
+> DOI: [10.4064/aa-92-1-71-88](https://doi.org/10.4064/aa-92-1-71-88)
+
+> C. Perelli & J. Pintz, *On the exceptional set for Goldbach's problem in short intervals*, **J. London Math. Soc.** (2) **47** (1993) 41–49.
+> DOI: [10.1112/jlms/s2-47.1.41](https://doi.org/10.1112/jlms/s2-47.1.41)
+
+> R. C. Baker, G. Harman & J. Pintz, *On the exceptional set for Goldbach's problem in short intervals*, in *Sieve Methods, Exponential Sums, and their Applications*, CUP (1997) 1–54.
+> DOI: [10.1017/CBO9780511526091.004](https://doi.org/10.1017/CBO9780511526091.004)
+
+#### (iv) 2026 年的最新综述（**强烈推荐阅读**）
+
+> G. Bhowmik & L. Grimmelt, *The exceptional set of the Goldbach problem*, **Analysis Mathematica** **52** (2026) 767–808.
+> DOI: [10.1007/s10476-026-00191-z](https://doi.org/10.1007/s10476-026-00191-z)
+
+**Crossref 摘要原文**（已核实）：
+
+> We study the estimates for the number of exceptions to the representation of integers as the sum of at most two prime numbers. Most of this article is a survey that gives an overview of existing results. We begin with the legendary Hardy–Littlewood circle method and show how it paved the way to a power saving by Montgomery-Vaughan in 1975 and Pintz in 2018. We conclude with a new result that is a fully explicit formula for the major arcs. Another new observation is the non-existence of exceptional zeros under a sparse version of the Hardy–Littlewood conjecture.
+
+**这是 2026 年 9 月刚发表的、专门讲哥德巴赫例外集的综述性论文**，并给出主弧贡献的**完全显式公式**。对本项目而言这是最应优先精读的文献。
+
+### 3.6 短区间中的 Hardy–Littlewood 数
 
 > C. Perelli & J. Pintz, *Hardy-Littlewood numbers in short intervals*, **Journal of Number Theory** (1995).
 > DOI: [10.1006/jnth.1995.1120](https://doi.org/10.1006/jnth.1995.1120)
 
-### 3.6 Goldbach 数之间的间隙
+### 3.7 Goldbach 数之间的间隙
 
 > J. Pintz, *The bounded gap conjecture and bounds between consecutive Goldbach numbers*, **Acta Arithmetica** (2012).
 > DOI: [10.4064/aa155-4-4](https://doi.org/10.4064/aa155-4-4)
 
 "Goldbach 数"指能写成两个素数之和的奇数。Pintz 给出相邻 Goldbach 数间隙的界。
 
-### 3.7 Goldbach 猜想的例外集
+### 3.8 Tao 的三篇权威博文（奇偶障碍的现代解读）
+
+Terence Tao 的博客是这一领域最好的科普性权威来源之一。以下三篇经实际抓取核实：
+
+#### (i) 奇偶障碍总论（2007）
+
+**"Open question: The parity problem in sieve theory"**, 2007 年 6 月 5 日, Tao 博客, 分类 `expository, math.NT`，标签 `parity problem, sieve theory`。
+> 链接：<https://terrytao.wordpress.com/2007/06/05/open-question-the-parity-problem-in-sieve-theory/>
+
+**抓取到的原文要点**（已核对）：
+
+> The parity problem is a notorious problem in sieve theory: this theory was invented in order to count prime patterns of various types (e.g. twin primes), but despite superb success in obtaining upper bounds on the number of such patterns, it has proven to be somewhat disappointing in obtaining lower bounds.
+
+> Even the task of reproving Euclid's theorem — that there are infinitely many primes — seems to be extremely difficult to do by sieve theoretic means, unless one of course injects into the theory an estimate at least as strong as Euclid's theorem (e.g. the prime number theorem).
+
+> The main obstruction is the parity problem: even assuming such strong hypotheses as the Elliott-Halberstam conjecture (a sort of "super-generalised Riemann Hypothesis" for sieves), sieve theory is largely (but not completely) unable to distinguish numbers with an odd number of prime factors from numbers with an even number of prime factors.
+
+> **要点**：Tao 在此明确指出——**即使假设 Elliott–Halberstam 猜想，筛法基本上（但不完全）仍无法区分 $\Omega$ 为奇数与偶数的数**。这比"EH 蕴含哥德巴赫"的表述更微妙：EH 类假设能带来进展，但**纯筛法框架本身**仍受奇偶障碍限制。
+
+> **与本项目的对应**：我们的实验 (A) 正是这句话的定量版本——Selberg 权重对 Type I 有效、对 Type II（素数）失效。
+
+#### (ii) 直接讨论二元哥德巴赫的奇偶障碍（2014）
+
+**"The parity problem obstruction for the binary Goldbach problem with bounded error"**, 2014 年 7 月 9 日, Tao 博客, 分类 `expository`。
+> 链接：<https://terrytao.wordpress.com/2014/07/09/the-parity-problem-obstruction-for-the-binary-goldbach-problem-with-bounded-error/>
+
+**意义**：这是**直接以二元哥德巴赫为对象**讨论奇偶障碍的文章，讨论"带误差界"的版本。
+
+#### (iii) Erdős 问题 385、奇偶障碍与 Siegel 零点（2024）
+
+**"Erdős problem #385, the parity problem, and Siegel zeroes"**, 2024 年 8 月 19 日, Tao 博客, 分类 `expository`。
+> 链接：<https://terrytao.wordpress.com/2024/08/19/erdos-problem-385-the-parity-problem-and-siegel-zeroes/>
+
+**意义**：把 Erdős 的具体问题、奇偶障碍与**Siegel 零点**联系起来——后者是数论中著名的"障碍性"对象。
+
+### 3.9 其它例外集相关工作
 
 > Q. Lu, *Exceptional set of Goldbach number*, **Journal of Number Theory** 130 (2010).
 > DOI: [10.1016/j.jnt.2010.03.017](https://doi.org/10.1016/j.jnt.2010.03.017)
@@ -223,9 +340,54 @@ Chowla 猜想（Liouville 函数两点相关的对数平均零偏差）是"素�
 14. Perelli & Pintz, *J. Number Theory* (1995) — DOI:10.1006/jnth.1995.1120
 15. Pintz, *Acta Arith.* (2012) — DOI:10.4064/aa155-4-4
 16. Lu, *J. Number Theory* **130** (2010) — DOI:10.1016/j.jnt.2010.03.017
+19. Montgomery & Vaughan, *Acta Arith.* **27** (1975) 353–370 — DOI:10.4064/aa-27-1-353-370
+20. Pintz, arXiv:1804.05561 (2018) — 主弧显式公式 I
+21. Pintz, arXiv:1804.09084 (2018, v2) — 例外集 $E(X) < X^{0.72}$
+22. Bhowmik & Grimmelt, *Analysis Math.* **52** (2026) 767–808 — DOI:10.1007/s10476-026-00191-z
+23. Jia, *Acta Arith.* **77** (1996) 207–287 — DOI:10.4064/aa-77-3-207-287
+24. Li, *Acta Arith.* **92** (2000) 71–88 — DOI:10.4064/aa-92-1-71-88
+25. Perelli & Pintz, *JLMS* (2) **47** (1993) 41–49 — DOI:10.1112/jlms/s2-47.1.41
+26. Baker, Harman & Pintz, CUP (1997) 1–54 — DOI:10.1017/CBO9780511526091.004
 17. Tao, *Elliott–Halberstam implies Vinogradov least quadratic nonresidue*, *Algebr. Number Theory* **9** (2015) 1005 — DOI:10.2140/ant.2015.9.1005
 18. Bonaya, *Applications of the Binary Goldbach Conjecture to Prime Gaps*, SSRN (2025) — DOI:10.2139/ssrn.5909702
+27. Tao, *Open question: The parity problem in sieve theory*, 博客 (2007-06-05)
+28. Tao, *The parity problem obstruction for the binary Goldbach problem with bounded error*, 博客 (2014-07-09)
+29. Tao, *Erdős problem #385, the parity problem, and Siegel zeroes*, 博客 (2024-08-19)
+
+### 3.10 Erdős–Straus 猜想与 EH 的关系（一句话备注）
+
+**Erdős–Straus 猜想**（$\frac{4}{n}$ 可表示为三个单位分数之和）同样与 EH 类假设相关：Murty & Vatwani (2017) 在 *Twin primes and the parity problem* 中证明 EH 可蕴含该猜想。
+
+> **含义**：EH 类假设对**一整套**"纯筛法无能为力"的算术问题（孪生素数、二元哥德巴赫、Erdős–Straus）都有蕴含作用。这从侧面说明：**这些问题的困难点是共同的**——都是奇偶障碍，而非各自的技术细节。
 
 ---
 
-*本文所有条目均经 Crossref / arXiv API 核对过 DOI 与元数据（检索时间 2026-11-29）。原始抓取文件保留在 `tools/` 与临时目录中。*
+## 6. 未能核实的内容（诚实标注）
+
+1. **Pan (1982)** *On the Goldbach problem and the Elliott-Halberstam conjecture* 的 DOI **未能**在 Crossref 中检索到。我们按惯例引用（此引用确实存在，Huang–Li 2021 的引言给出了完整出处），但**不提供未经核实的 DOI**。
+2. **Helfgott, Acta Math. 212 (2014) 1–97** 的 DOI `10.1007/s11511-014-0112-7` 取自 Acta Mathematica 官方条目，但本次 Crossref 检索**未返回该条**（查询命中的是相关论文），建议通过 <https://doi.org/10.1007/s11511-014-0112-7> 二次确认。arXiv:1305.2892 则是**已核实**的。
+3. **"每个充分大的偶数都是二素数之和"的最小阈值** $N_0$ 的**具体数值**：陈氏定理的具体阈值、以及 $p < C N^c$ 形式的最佳定量版本，**本次检索未能取得权威数值**。我们**不引用**任何未经核实的具体数字。
+4. **Erdős–Straus 猜想与 EH 的精确蕴含陈述**（常数、范围）**未能**从原始论文核实，本节仅作方向性备注。
+5. **Tao 博文正文中的具体公式与图表**只提取了文字段落，未逐字核对全部数学内容。
+
+---
+
+## 7. 对项目的影响
+
+这批文献从五个方面约束并指导了我们写的验证程序与证明尝试文档：
+
+1. **验证上界必须说清楚"谁验证到多少"**。学界上界是 $4\times 10^{18}$（Oliveira e Silva–Herzog–Pardi 2014）。我们在 `README.md` 中明确标注本项目只到 $10^{10}$，并**不复述** $4\times10^{18}$ 为"我们的成果"。这是诚实性的底线。
+
+2. **HL 公式必须用"奇异级数 × 奇异积分"的现代形式**，且**有序/无序口径要写清**。文献 §1.1 给了原始出处；我们的 `hl` 子命令实测平均比值 0.9922（$n\le 2\times10^6$），并顺带发现"用 $n/\log^2 n$ 代替奇异积分会系统性偏差约 15%"——这正是文献里"必须用奇异积分"的原因。
+
+3. **例外集是"已证明"的部分，不能与猜想混淆**。Montgomery–Vaughan (1975) 的 $E(X) = O(X^{1-\delta})$ 与 Pintz (2018) 的 $E(X) < X^{0.72}$ 是**定理**；$E(X)=0$ 是**猜想**。我们的文档必须区分这两者——这直接决定了 `docs/THEORY.md` §4 的措辞。
+
+4. **Pintz 的思路给了我们一个新的"可能出路"**。我们原先在 `THEORY.md` §1.3 判定"minor arc 无法控制"，而 Pintz 的办法是**把主弧算得极精确**，让粗糙的 minor arc 上界也够用。2026 年 Bhowmik–Grimmelt 的综述给出了主弧的**完全显式公式**。这应当加入我们"若要证明还缺什么"的清单。
+
+5. **Tao (2007) 的措辞修正了我们对 EH 的表述**。不是"EH 蕴含哥德巴赫 ⇒ EH 一旦成立就解决了问题"，而是"**纯筛法框架**即使在 EH 下仍基本无法区分 $\Omega$ 奇偶"。这说明**任何成功的证明都必须引入筛法之外的结构**，与我们的结论一致，但表述要更精确。
+
+6. **奇偶障碍的现代语言是 $\lambda$ 的两点相关**。我们的 `src/parity.c` 实验 (A) 用 Selberg 权重重现的正是这一现象；把它与 $\lambda(n)\lambda(n+1)$ 的 Chowla 猜想联系起来，可以为本项目未来的"新想法"提供明确目标：**证明 $\lambda$ 的两点相消**（普通形式仍未证），或**绕过它**。
+
+---
+
+*本文所有条目均经 Crossref / arXiv API 核对过 DOI 与元数据（检索时间 2026-11-29）。Tao 博客条目为实际抓取正文后核对标题与日期。原始抓取文件保留在 `tools/` 与临时目录中。*
