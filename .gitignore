@@ -1,0 +1,11 @@
+# build artefacts
+build/
+*.o
+
+# large experiment output (regenerate with: make run-seg-big)
+results/segmented_*.txt
+
+# scratch
+tools/
+*.pyc
+__pycache__/
