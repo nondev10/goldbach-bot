@@ -294,6 +294,74 @@ $$
 
 **我的判断**：路线 2（绕过奇偶障碍的非筛法）最有希望，因为奇偶障碍是**方法论层面的障碍**而非问题本身的困难；数学共同体在这条线上有实质进展（三素数定理、大素数 + $a^2+b^2$ 等），但二元哥德巴赫仍未被攻破。
 
+### 4.1 第四条路线：把主弧算准，而不是把 minor arc 变小
+
+这一条是**文献调研后新增的**，而且很可能是最现实的。
+
+我们在 §1.3 的论证方式是：柯西–施瓦茨 + 四阶矩给出 $N^{1/2}$ 的差距，因此"**必须**让 minor arc 的相消变强"。但 Pintz 的做法**反过来了**：
+
+> J. Pintz, *A new explicit formula in the additive theory of primes with applications. I. The explicit formula for the Goldbach and Generalized Twin Prime Problems*, arXiv:1804.05561 (2018).
+> J. Pintz, *... II. The exceptional set in Goldbach's problem*, arXiv:1804.09084 (2018).
+
+Pintz 构造了一个**新的显式公式**，用于计算**主弧**（major arcs）的贡献，且主弧的**水平可以取得非常高**。这样一来，即使 minor arc 只用**粗糙的** $O(X^{1/2})$ 上界，它也足以被主弧的**精确相消**压过去，从而得到幂次节省的例外集：
+
+$$E(X) < X^{0.72} \quad \text{（对充分大的 $X$）}.$$
+
+这是目前已知的最强例外集结果之一（Montgomery–Vaughan 1975 首次得到 $E(X)=O(X^{1-\delta})$）。
+
+**最新进展**：Bhowmik & Grimmelt 的综述
+> G. Bhowmik & L. Grimmelt, *The exceptional set of the Goldbach problem*, **Analysis Mathematica** **52** (2026) 767–808.
+> DOI: [10.1007/s10476-026-00191-z](https://doi.org/10.1007/s10476-026-00191-z)
+
+（Crossref 摘要）：
+
+> We begin with the legendary Hardy–Littlewood circle method and show how it paved the way to a power saving by Montgomery-Vaughan in 1975 and Pintz in 2018. We conclude with a new result that is a fully explicit formula for the major arcs.
+
+**为什么这改变了我们的结论**：$E(X) < X^{0.72}$ 离 $E(X) = 0$ 还有无穷远的距离，但它证明了一件关键的事——**"把主弧算准"是一条能持续推进的路线**，而不只是"minor arc 相消"这一条独木桥。我们前面 §1.3 的措辞（"必须突破 minor arc"）**过于绝对**，应当修正为：
+
+> 需要的是**主弧与 minor arc 的净差**为 $o(n/\log^2 n)$。这可以由两条路实现：**(i)** 让 minor arc 变小（需要新的相消估计）；**(ii)** 让主弧被极其精确地算出来，使粗糙的 minor arc 上界也够用（Pintz 的路线）。目前 (ii) 已经把例外集压到 $X^{0.72}$。
+
+### 4.2 关于 Elliott–Halberstam 的正确措辞
+
+文献调研还纠正了我们可能说错的一句话。Tao 在 2007 年的博文中写道：
+
+> even assuming such strong hypotheses as the Elliott-Halberstam conjecture (a sort of "super-generalised Riemann Hypothesis" for sieves), sieve theory is largely (but not completely) unable to distinguish numbers with an odd number of prime factors from numbers with an even number of prime factors.
+
+即：**即使假设 EH，纯筛法框架基本上仍无法区分 $\Omega$ 奇偶**。Pan (1982)、Huang–Li (2021) 证明的是"**EH + Möbius 扭曲的 EH 变体 ⇒ 二元哥德巴赫成立**"（针对充分大的偶数），而 Murty–Vatwani (2017) 对孪生素数得到类似结果（论文标题即 *Twin primes and the parity problem*）。
+
+**正确的结论是**：
+
+1. EH 类假设确实蕴含哥德巴赫猜想；
+2. 但 EH **本身未证明**，且 Maier 的定理表明其对数平均版本几乎肯定为假；
+3. 更重要的是，即使 EH 成立，**纯筛法也仍然受奇偶障碍限制**——所以任何真正的证明都必须引入**筛法之外**的结构。这正是 §4 路线 2 的理由，也是为什么我们把它排在第一位。
+
+---
+
+## 4.3 三条"还缺什么"的路线汇总
+
+| 路线 | 目标 | 现状 |
+|---|---|---|
+| **① 新的 minor arc 相消** | $\int_{\mathfrak m}S^2 e(-n\alpha)=o(n/\log^2n)$ | 需要比现有 Gowers/BV 型结果更强的素数分布信息 |
+| **② 绕过奇偶障碍（非筛法）** | 引入携带 $\Omega$ 奇偶性的结构（非负模型、特征标、椭圆曲线、$L$-函数零点） | **最有希望**；Grimmelt–Teräväinen (2025) 用非负模型 + 幂次节省 BV 已把 Chen 素数版本推进到幂次节省例外集 |
+| **③ 把主弧算准（Pintz 路线）** | 精确的主弧显式公式 + 粗糙的 minor arc 上界 | **已被验证可行**：$E(X)<X^{0.72}$；2026 年综述给出主弧完全显式公式 |
+
+---
+
+## 4.4 与"新想法"对应的现代目标
+
+奇偶障碍在现代语言中的精确编码是 **Liouville 函数的两点相关**：
+
+$$\lambda(n)=(-1)^{\\Omega(n)},\\qquad \\sum_{n\\le x}\\lambda(n)\\lambda(n+1)=o(x).$$
+
+- **普通（未加权）形式**：**至今未证**（这就是相邻两点 Chowla 猜想）。
+- **对数平均形式**：**已证**（Tao, arXiv:1509.05622, 2015）。
+
+因此，一个明确的研究目标可以是：
+
+> **目标**：证明 $\\lambda$ 的两点相关具有足够强的相消，或证明其"加权平均"性质足以支撑 $p+q=n$ 的 minor arc 控制。
+
+我们现有的 `src/parity.c` 实验 (A)——Selberg 权重在 Type I 上有效而在 Type II 上失效——正是这一现象的定量版本。
+
 ---
 
 ## 5. 复现方式
