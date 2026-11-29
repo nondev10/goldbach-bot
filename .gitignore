@@ -9,3 +9,6 @@ results/segmented_*.txt
 tools/
 *.pyc
 __pycache__/
+
+# stray binaries in src/
+src/goldbach
