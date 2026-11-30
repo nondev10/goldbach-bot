@@ -166,25 +166,34 @@ def main():
     # ---- replay commits server-side
     parent = None
     for c in commits:
-        payload = {
-            "message": c["msg"],
-            "tree": None,   # filled below
-        }
+        # NOTE: do NOT pass base_tree.  The trees endpoint treats
+        # base_tree as a MERGE base: entries absent from the new tree are
+        # inherited from the base, so a file deleted in a later commit
+        # would silently survive on the remote.  Sending the full entry
+        # list produces a tree whose SHA equals the local tree SHA
+        # (trees are content-addressed by their entries), and we assert
+        # that below.
         tree_req = {"tree": [{k: e[k] for k in ("path", "mode", "type", "sha")}
                              for e in trees[c["sha"]]]}
-        if parent:
-            tree_req["base_tree"] = parent
         tree = api("POST", "/repos/%s/git/trees" % args.repo, args.token, tree_req)
-        payload["tree"] = tree["sha"]
-        payload["author"] = {"name": c["an"], "email": c["ae"], "date": c["ai"]}
-        payload["committer"] = {"name": c["cn"], "email": c["ce"], "date": c["ci"]}
+        local_tree = git(repo, "rev-parse", c["sha"] + "^{tree}").strip()
+        tree_ok = "OK " if tree["sha"] == local_tree else "DIFF"
+        payload = {
+            "message": c["msg"],
+            "tree": tree["sha"],
+            "author": {"name": c["an"], "email": c["ae"], "date": c["ai"]},
+            "committer": {"name": c["cn"], "email": c["ce"], "date": c["ci"]},
+        }
         if parent:
             payload["parents"] = [parent]
         created = api("POST", "/repos/%s/git/commits" % args.repo, args.token, payload)
         parent = created["sha"]
         flag = "OK " if parent == c["sha"] else "DIFF"
-        print("  %s %s -> %s  %s" % (flag, c["sha"][:8], parent[:8],
-                                     c["msg"].strip().splitlines()[0][:52]))
+        print("  commit %s  tree %s  %s -> %s  %s" % (
+            flag, tree_ok, c["sha"][:8], parent[:8],
+            c["msg"].strip().splitlines()[0][:44]))
+        if tree_ok == "DIFF":
+            print("      local tree %s  server tree %s" % (local_tree[:8], tree["sha"][:8]))
 
     # ---- point the branch at the new head
     # NOTE: the refs endpoint wants the FULL path ("heads/master"), not the
