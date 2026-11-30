@@ -9,9 +9,9 @@ results/segmented_*.txt
 logs/
 
 # scratch
-tools/
 *.pyc
 __pycache__/
+tools/*.tsv
 
 # stray binaries in src/
 src/goldbach
