@@ -2,8 +2,11 @@
 build/
 *.o
 
-# large experiment output (regenerate with: make run-seg-big)
+# 大实验输出（用 make run-seg-big 重新生成）
 results/segmented_*.txt
+
+# 原始日志（中间过程，摘要已复制到 results/）
+logs/
 
 # scratch
 tools/

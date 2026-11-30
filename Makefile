@@ -4,9 +4,11 @@ LDLIBS  ?= -lm
 BUILD   := build
 SRC     := src
 
-BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py
+BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
+        $(BUILD)/minorarc2 $(BUILD)/minortrue $(BUILD)/minorarc $(BUILD)/minorgrid
 
-.PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big
+.PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
+        run-minor run-minor-sweep run-minor-conv
 
 all: $(BINS)
 
@@ -20,6 +22,18 @@ $(BUILD)/parity: $(SRC)/parity.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/segmented: $(SRC)/segmented.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/minorarc2: $(SRC)/minorarc2.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/minortrue: $(SRC)/minortrue.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/minorarc: $(SRC)/minorarc.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/minorgrid: $(SRC)/minorgrid.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/brute.py: $(SRC)/brute.py | $(BUILD)
@@ -50,3 +64,13 @@ run-seg: $(BUILD)/segmented
 
 run-seg-big: $(BUILD)/segmented
 	./$(BUILD)/segmented 10000000000 100000
+
+# --- minor arc experiments -------------------------------------------------
+run-minor: $(BUILD)/minorarc2
+	./$(BUILD)/minorarc2 1
+
+run-minor-sweep: $(BUILD)/minorarc2
+	./$(BUILD)/minorarc2 2 1000000
+
+run-minor-conv: $(BUILD)/minorarc2
+	./$(BUILD)/minorarc2 3 200000

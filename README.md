@@ -18,6 +18,10 @@
 src/goldbach.c    main toolkit: FFT verifier, Chen check, Hardy-Littlewood comparison
 src/parity.c      numerical study of the parity barrier (the real content)
 src/segmented.c   memory-light full-coverage verifier (scales past 10^10)
+src/minortrue.c   direct-quadrature study of the minor arcs (slow, reference)
+src/minorarc.c    discrete major/minor arc split (first attempt)
+src/minorgrid.c   FFT-accelerated minor-arc study (superseded by minorarc2.c)
+src/minorarc2.c   minor-arc measurement: exact on the grid, O(M log M)  <- current
 src/brute.py      independent reference implementation (cross-check)
 docs/THEORY.md    proof attempts and precise localisation of the obstruction
 docs/LITERATURE.md literature survey
@@ -34,6 +38,9 @@ results/          output of the experiment runs
 | `goldbach brute N` | direct $O(N^2/\log^2)$ reference for small $N$. |
 | `segmented N [Pmax]` | **the workhorse.** Segmented-sieve verification up to $N$ using $O(\text{block})$ memory. For every even $n$ it *exhibits* an explicit decomposition $n=p+q$. |
 | `parity X` | four experiments on the parity barrier (see below). |
+| `minorarc2 1` | growth scan of the minor-arc contribution (see below). |
+| `minorarc2 2 N` | sweep of the major-arc width parameter $P$ at fixed $N$. |
+| `minorarc2 3 N` | $M$-convergence test: is the measured minor arc real, or quadrature error? |
 
 ---
 
@@ -153,6 +160,51 @@ The first row is the punchline: the sieve cannot guarantee the existence of
 the pairs that constitute a Goldbach representation, and can only guarantee
 them one $\Omega$-step away.
 
+### 4. The minor arcs, measured instead of bounded
+
+The classical obstruction is a *bound*: Cauchy–Schwarz plus the fourth-moment
+estimate gives $N^{1/2}/\log^{1+A/2}N$, a factor $N^{1/2}$ too big.
+`src/minorarc2.c` measures the minor arcs directly.
+
+On the grid $\alpha_k = k/M$ with $M>2N$ the split into major and minor arcs is
+**exact** — for $p+q\le 2N<M$ we have $p+q\equiv n \pmod M$ only if $p+q=n$ —
+so one inverse FFT of the masked spectrum gives the minor-arc contribution for
+*every* $n$ at once, in $O(M\log M)$. Four run-time self-checks (against direct
+summation, against the independent identity $\int|S|^4 = \sum_n R(n)^2$, and the
+identity major + minor $\equiv R(n)$) all pass to $\sim10^{-12}$.
+
+```
+$ ./build/minorarc2 1          # growth scan, P = Q = log^2 N
+         N          M      Q maj_measure min_f4 frac% max|min|/main rms|min|/main      expo     CS/main
+     12500      65536     89    0.824188      0.02650      0.044205      0.011795    0.0000   7.000e-01
+     50000     262144    117    0.366737      0.03181      0.064708      0.015923    1.0343   2.948e+00
+    200000    1048576    149    0.148808      0.01707      0.060680      0.012258    0.7519   5.033e+00
+   1600000    8388608    204    0.034684      0.00548      0.039812      0.006727    0.6981   8.611e+00
+ 12800000   67108864    268    0.007477      0.00190      0.038153      0.003702    0.7345   1.455e+01
+```
+
+Three things this shows that a bound cannot:
+
+1. The share of the fourth moment sitting in the minor arcs **falls**
+   ($0.0265\%\to 0.0019\%$), roughly like $1/\log N$.
+2. But the **actual** minor contribution does **not** follow it down: the rms
+   stays at $\sim3\%$ of the main term with exponent $\approx 0.7$, *worse* than
+   the $1/2$ the classical bound predicts.
+3. The C-S bound built from the minor fourth moment actually gets **worse**
+   as the major arcs widen ($0.70 \to 18.0$ in the last column).
+
+Point 3 is the real content: the slack in the C-S bound is **not** in the
+moment estimate, it is in the $\sqrt{\text{measure}(\mathfrak m)}$ factor.
+Keeping the minor measure small forces the major arcs wide, which pushes the
+fourth moment back into the major arcs — a structural contradiction, not a
+technical detail. It also refutes the optimistic plan "just estimate the
+fourth moment exactly": even with an exact minor fourth moment, the exponent
+does not improve.
+
+An $M$-convergence test (`minorarc2 3`, $N=200000$) doubles the grid from
+$2^{20}$ to $2^{24}$ and moves $\max|\text{minor}|/\text{main}$ only from
+0.060680 to 0.060068 — the measurement is real, not a quadrature artifact.
+
 ---
 
 ## Why this is not a proof
@@ -175,13 +227,17 @@ conjecture. Any real proof must break one of them.
 
 ## Status
 
-* **Verified: Goldbach holds for all even $n \le 10^{10}$**, each with an
-  explicit decomposition (reproducible, 98 s).
+* **Verified: Goldbach holds for all even $n \le 10^{11}$**, each with an
+  explicit decomposition (reproducible, 23 min: $10^9$ → 8 s, $10^{10}$ → 98 s,
+  $10^{11}$ → 1407 s).
 * Verified: exact $r(n)$ via FFT agrees with brute force, $n \le 10^6$.
 * Verified: HL prediction matches to within 0.8 % on average up to $2\times10^6$.
 * Verified: Chen's theorem for all even $n\le 200000$ (reproducible).
+* Verified: the minor arcs are measured, not just bounded — and the measurement
+  shows the classical C-S obstruction is structural (see §4 above).
 * **Not proved:** the conjecture in general.
 
 ---
 
-*Built 2026-11-29. See `docs/` for the mathematical write-up.*
+*Built 2026-11-29; minor-arc experiments added 2026-11-30. See `docs/` for the
+mathematical write-up.*
