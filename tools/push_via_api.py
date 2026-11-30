@@ -191,14 +191,12 @@ def main():
     # short name -- PATCH /git/refs/master answers 422 "Reference does not
     # exist".
     ok = False
-    for path in ("refs/heads/" + args.branch, "heads/" + args.branch):
-        try:
-            api("PATCH", "/repos/%s/git/refs/%s" % (args.repo, path), args.token,
-                {"sha": parent, "force": True})
-            ok = True
-            break
-        except RuntimeError as e:
-            print("  PATCH %s failed: %s" % (path, e))
+    try:
+        api("PATCH", "/repos/%s/git/refs/heads/%s" % (args.repo, args.branch), args.token,
+            {"sha": parent, "force": True})
+        ok = True
+    except RuntimeError as e:
+        print("  PATCH heads/%s failed: %s" % (args.branch, e))
     if not ok:
         try:
             api("POST", "/repos/%s/git/refs" % args.repo, args.token,
