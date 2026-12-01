@@ -41,6 +41,7 @@ results/          output of the experiment runs
 | `minorarc2 1` | growth scan of the minor-arc contribution (see below). |
 | `minorarc2 2 N` | sweep of the major-arc width parameter $P$ at fixed $N$. |
 | `minorarc2 3 N` | $M$-convergence test: is the measured minor arc real, or quadrature error? |
+| `fourthmoment 1` | exact measurement of $\int_0^1|S(\alpha)|^4\,d\alpha$ and its growth scale (see below). |
 
 ---
 
@@ -163,7 +164,7 @@ them one $\Omega$-step away.
 ### 4. The minor arcs, measured instead of bounded
 
 The classical obstruction is a *bound*: Cauchy–Schwarz plus the fourth-moment
-estimate gives $N^{1/2}/\log^{1+A/2}N$, a factor $N^{1/2}$ too big.
+estimate gives $N^{3/4}/\log^{1+A/2}N$, a factor $N^{3/4}$ too big.
 `src/minorarc2.c` measures the minor arcs directly.
 
 On the grid $\alpha_k = k/M$ with $M>2N$ the split into major and minor arcs is
@@ -205,6 +206,53 @@ An $M$-convergence test (`minorarc2 3`, $N=200000$) doubles the grid from
 $2^{20}$ to $2^{24}$ and moves $\max|\text{minor}|/\text{main}$ only from
 0.060680 to 0.060068 — the measurement is real, not a quadrature artifact.
 
+### 5. The fourth moment, measured — and a correction to our own theory
+
+`docs/THEORY.md` §1.3 originally claimed
+
+$$\int_0^1|S(\alpha)|^4d\alpha = 2\binom{\pi(N)}{2}-\pi(N) \asymp \frac{N^2}{\log^2N}.$$
+
+**That was wrong**, and `src/fourthmoment.c` (exact, via Parseval: one FFT
+gives every $r(n)$, no quadrature error) shows why. The equality with the
+quadruple count is correct, but $2\binom{\pi}{2}-\pi$ counts only the
+*trivial* quadruples — and even there the right count is $2\pi^2-\pi$, twice
+as large. The fourth moment is dominated by the *non-trivial* quadruples
+$p_1+p_2=p_3+p_4$, $\ \{p_1,p_2\}\ne\{p_3,p_4\}$.
+
+```
+$ ./build/fourthmoment 1
+         N          M    pi(N)      int|S0|^4      int|Sw|^4 f4u log^4/N^3 f4u log^2/N^3     f4u/N^3 f4u log^2/N^2
+     10000      32768     1229   3.408765e+08   1.474528e+12  2.4530e+00  2.8917e-02  3.4088e-04  2.8917e+02
+    100000     262144     9592   1.275243e+11   1.515835e+15  2.2405e+00  1.6903e-02  1.2752e-04  1.6903e+03
+   1000000    2097152    78498   5.744611e+13   1.525829e+18  2.0928e+00  1.0965e-02  5.7446e-05  1.0965e+04
+  10000000   33554432   664579   2.957292e+16   1.531373e+21  1.9959e+00  7.6828e-03  2.9573e-05  7.6828e+04
+
+fit log(f4u) = a*log N + b*log log N   (last 6 points): a = 2.931, b = -3.352
+fit log(f4w) = a*log N + b*log log N   (last 6 points): a = 2.985, b = 0.241
+```
+
+The last column is the scale the old theory claimed ($N^2/\log^2N$): it
+grows without bound ($2.9\times10^2\to7.7\times10^4$), so that scale is
+wrong. The column for $N^3/\log^4N$ converges to a constant ($2.45\to2.00$),
+so **the correct scale is $N^3/\log^4N$** (Hypothesis K), and the weighted
+sum has plain scale $N^3$.
+
+Consequences, all now fixed in `docs/THEORY.md` §1.3–§1.6:
+
+| | $\|S\|_4$ | C–S bound | vs main term $N/\log^2N$ |
+|---|---|---|---|
+| old (wrong) | $N^{1/2}/\log N$ | $N^{1/2}/\log^{1+A/2}N$ | gap $N^{1/2}$ |
+| **correct (unweighted)** | $N^{3/4}/\log N$ | $N^{3/4}/\log^{1+A/2}N$ | **gap $N^{3/4}$** |
+| **correct (weighted)** | $N^{3/4}$ | $N^{3/4}/\log^{A/2}N$ | **gap $N^{3/4}$** |
+
+The gap is **larger** than we claimed, not smaller. And yesterday's own
+minor-arc data already falsified the old scale: the C-S bound / main term
+column in section 4 *grows* ($0.70\to18.0$, exponent $\approx+0.43$), while
+the old theory predicted it would *shrink* like $N^{-1/2}$.
+
+Lesson recorded twice over: *write down an asymptotic, then measure it.*
+Both times the measurement overturned the asymptotic on the first try.
+
 ---
 
 ## Why this is not a proof
@@ -214,7 +262,7 @@ Stated precisely (see `docs/THEORY.md` for the derivation):
 * **Circle method.** One needs
   $\int_{\mathfrak m}S(\alpha)^2e(-\alpha n)\,d\alpha=o(n/\log^2 n)$.
   Cauchy–Schwarz plus the fourth-moment estimate gives only
-  $N^{1/2}/\log^{1+A/2}N$ — a gap of $N^{1/2}$.
+  $N^{3/4}/\log^{1+A/2}N$ — a gap of $N^{3/4}$.
 
 * **Sieve.** The linear sieve's lower-bound function is $f(s)=0$ for $s\le 2$,
   and for the pair sieve ($s=1$) even the upper bound is $0$. This is the

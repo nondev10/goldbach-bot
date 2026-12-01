@@ -5,10 +5,11 @@ BUILD   := build
 SRC     := src
 
 BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
-        $(BUILD)/minorarc2 $(BUILD)/minortrue $(BUILD)/minorarc $(BUILD)/minorgrid
+        $(BUILD)/minorarc2 $(BUILD)/minortrue $(BUILD)/minorarc $(BUILD)/minorgrid \
+        $(BUILD)/fourthmoment
 
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
-        run-minor run-minor-sweep run-minor-conv
+        run-minor run-minor-sweep run-minor-conv run-f4
 
 all: $(BINS)
 
@@ -34,6 +35,9 @@ $(BUILD)/minorarc: $(SRC)/minorarc.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/minorgrid: $(SRC)/minorgrid.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/fourthmoment: $(SRC)/fourthmoment.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/brute.py: $(SRC)/brute.py | $(BUILD)
@@ -74,3 +78,6 @@ run-minor-sweep: $(BUILD)/minorarc2
 
 run-minor-conv: $(BUILD)/minorarc2
 	./$(BUILD)/minorarc2 3 200000
+
+run-f4: $(BUILD)/fourthmoment
+	./$(BUILD)/fourthmoment 1
