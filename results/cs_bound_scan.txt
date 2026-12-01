@@ -1,0 +1,34 @@
+C-S bound vs Hardy-Littlewood main term (measured, not asserted)
+  CS bound = (int_m |S|^4)^{1/2} * meas(m)^{1/2}
+  ratio = CS bound / main term ;  slope of log(ratio) vs log N
+  weighted main term: 2*C2*S(n)*n        (R(n) = sum log p log q)
+  unweighted main term: 2*C2*S(n)*n/log^2 n   (r(n) = #pairs)
+
+         N      Q    maj_meas     min_meas      CSmin/w     CSglob/w      CSmin/u
+--------------------------------------------------------------------------------------------------
+     10000     85    0.893494     0.106506   3.0793e-01   6.8977e+01   3.8365e-01
+     20000     98    0.630051     0.369949   1.1454e+00   9.7746e+01   1.4034e+00
+     50000    117    0.366737     0.633263   2.2107e+00   1.5576e+02   2.6574e+00
+    100000    133    0.236095     0.763905   3.0167e+00   2.2116e+02   3.5899e+00
+    200000    149    0.148808     0.851192   3.7750e+00   3.1321e+02   4.4551e+00
+    500000    172    0.080830     0.919170   4.8662e+00   4.9616e+02   5.6918e+00
+   1000000    191    0.049876     0.950124   5.6853e+00   7.0167e+02   6.6025e+00
+   2000000    211    0.030380     0.969620   6.6028e+00   9.9360e+02   7.6208e+00
+   5000000    238    0.014808     0.985192   8.3286e+00   1.5722e+03   9.5411e+00
+
+log-log slope of log(ratio) vs log N   (last 6 points):
+  [pure power fit, no log-log term:  slope = exponent of N]
+  CS_minor  / weighted main : two-param a = +0.3382 (b = -1.1247)
+                           pure-power a = +0.2546
+  CS_global / weighted main : two-param a = +0.5188 (b = -0.2344)
+                           pure-power a = +0.5013
+  CS_minor  / unweighted main: two-param a = +0.3151 (b = -0.9456)
+                           pure-power a = +0.2448
+
+Interpretation:
+  slope ~ +0.5  -> the gap is N^{1/2}: the ORIGINAL doc's headline was right
+  slope ~ +0.75 -> the gap is N^{3/4}: the 2026-12-01 'correction' would be right
+
+Note: the CS_global row is the clean test -- it uses the GLOBAL fourth
+moment, so it is free of the major/minor split, and its predicted slope
+is exactly +1/2 for the weighted normalisation (int|Sw|^4 ~ N^3).

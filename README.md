@@ -42,6 +42,7 @@ results/          output of the experiment runs
 | `minorarc2 2 N` | sweep of the major-arc width parameter $P$ at fixed $N$. |
 | `minorarc2 3 N` | $M$-convergence test: is the measured minor arc real, or quadrature error? |
 | `fourthmoment 1` | exact measurement of $\int_0^1|S(\alpha)|^4\,d\alpha$ and its growth scale (see below). |
+| `fourthmoment 2` | direct measurement of the **C–S bound / main-term ratio** and its exponent — the decisive test of the size of the gap (see §6). |
 
 ---
 
@@ -164,7 +165,7 @@ them one $\Omega$-step away.
 ### 4. The minor arcs, measured instead of bounded
 
 The classical obstruction is a *bound*: Cauchy–Schwarz plus the fourth-moment
-estimate gives $N^{3/4}/\log^{1+A/2}N$, a factor $N^{3/4}$ too big.
+estimate gives a factor $N^{1/2}$ too big.
 `src/minorarc2.c` measures the minor arcs directly.
 
 On the grid $\alpha_k = k/M$ with $M>2N$ the split into major and minor arcs is
@@ -239,19 +240,53 @@ sum has plain scale $N^3$.
 
 Consequences, all now fixed in `docs/THEORY.md` §1.3–§1.6:
 
-| | $\|S\|_4$ | C–S bound | vs main term $N/\log^2N$ |
+| | $\|\;S\;\|_4$ | $(\int\|S\|^4)^{1/2}$ — what C–S uses | vs main term $N/\log^2N$ |
 |---|---|---|---|
-| old (wrong) | $N^{1/2}/\log N$ | $N^{1/2}/\log^{1+A/2}N$ | gap $N^{1/2}$ |
-| **correct (unweighted)** | $N^{3/4}/\log N$ | $N^{3/4}/\log^{1+A/2}N$ | **gap $N^{3/4}$** |
-| **correct (weighted)** | $N^{3/4}$ | $N^{3/4}/\log^{A/2}N$ | **gap $N^{3/4}$** |
+| original doc (wrong scale *and* wrong algebra) | $N^{1/2}/\log N$ | $N/\log N$ | claimed gap $N^{1/2}$ — **but the bound would then be smaller than the main term, i.e. it would "prove" Goldbach** |
+| first correction 2026-12-01 (wrong) | $N^{3/4}/\log N$ | $N^{3/4}/\log^{1+A/2}N$ | claimed gap $N^{3/4}$ |
+| **final (weighted, ⭑ correct)** | $N^{3/4}$ | $N^{3/2}$ | **gap $N^{1/2}$** |
+| **final (unweighted, ⭑ correct)** | $N^{3/4}/\log N$ | $N^{3/2}/\log^2 N$ | **gap $N^{1/2}$** |
 
-The gap is **larger** than we claimed, not smaller. And yesterday's own
-minor-arc data already falsified the old scale: the C-S bound / main term
-column in section 4 *grows* ($0.70\to18.0$, exponent $\approx+0.43$), while
-the old theory predicted it would *shrink* like $N^{-1/2}$.
+The gap is $N^{1/2}$ — as the original doc's *headline* said, but for reasons it
+got wrong. Two independent consistency checks agree:
 
-Lesson recorded twice over: *write down an asymptotic, then measure it.*
-Both times the measurement overturned the asymptotic on the first try.
+1. **Normalisation invariance.** Weighted and unweighted give the *same* gap
+   $N^{1/2}$ (the $\log^2N$ cancels exactly). The $N^{3/4}$ claim failed this.
+2. **Direct measurement** (`fourthmoment 2`, `results/cs_bound_scan.txt`). The
+   cleanest row is the *global* fourth moment, which needs no major/minor
+   split and whose predicted slope is exactly $+1/2$:
+
+```
+$ ./build/fourthmoment 2
+  CS_global / weighted main : pure-power a = +0.5013      (predicted +0.5)
+  CS_minor  / weighted main : pure-power a = +0.2546
+  CS_minor  / unweighted main: pure-power a = +0.2448
+```
+
+No normalisation supports $N^{3/4}$.
+
+### 6. Two corrections in one day — and the lesson that produced them
+
+The theory doc was wrong about the fourth-moment scale. Fixing it produced a
+*second* error: the Cauchy–Schwarz bound uses $(\int|S|^4)^{1/2}$, not
+$\|S\|_4=(\int|S|^4)^{1/4}$, so the gap got inflated to $N^{3/4}$. The final
+answer — $N^{1/2}$ — happens to match the original headline, but the
+derivation that produced it was wrong twice over.
+
+The thing that actually settled it was **measuring the gap directly**
+instead of deriving it (§5 above). Three attempts, three failures:
+
+* §1.4 (2026-11-30): wrote an asymptotic for the minor arc, then measured it —
+  the measurement overturned it.
+* §1.5 first pass (2026-12-01): fixed the fourth-moment scale (correct), but
+  derived the gap with the wrong algebra (wrong).
+* §1.5 second pass (2026-12-01): fixed the algebra, but never ran the
+  normalisation-invariance check that would have caught it (wrong).
+
+> **Two errors cancelling into a right answer is not a derivation.**
+> And more generally: *write down an asymptotic, then measure it.* Each time,
+> the measurement overturned the asymptotic on the first try — and each time,
+> the failure was in the derivation, not in the arithmetic of the experiment.
 
 ---
 
@@ -262,7 +297,7 @@ Stated precisely (see `docs/THEORY.md` for the derivation):
 * **Circle method.** One needs
   $\int_{\mathfrak m}S(\alpha)^2e(-\alpha n)\,d\alpha=o(n/\log^2 n)$.
   Cauchy–Schwarz plus the fourth-moment estimate gives only
-  $N^{3/4}/\log^{1+A/2}N$ — a gap of $N^{3/4}$.
+  $(\int|S|^4)^{1/2}\asymp N^{3/2}$ — a gap of $N^{1/2}$.
 
 * **Sieve.** The linear sieve's lower-bound function is $f(s)=0$ for $s\le 2$,
   and for the pair sieve ($s=1$) even the upper bound is $0$. This is the
@@ -284,8 +319,8 @@ conjecture. Any real proof must break one of them.
 * Verified: the minor arcs are measured, not just bounded — and the measurement
   shows the classical C-S obstruction is structural (see §4 above).
 * Verified: the fourth moment is measured exactly, and it **corrects** our own
-  theory doc — the scale is $N^3/\log^4N$, so the C-S gap is $N^{3/4}$, not
-  $N^{1/2}$ (see §5 above).
+  theory doc — the scale is $N^3/\log^4N$; the resulting C-S gap is
+  $N^{1/2}$, confirmed by direct measurement of the gap itself (§5 above).
 * **Not proved:** the conjecture in general.
 
 ---

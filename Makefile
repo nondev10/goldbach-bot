@@ -9,7 +9,7 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         $(BUILD)/fourthmoment
 
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
-        run-minor run-minor-sweep run-minor-conv run-f4
+        run-minor run-minor-sweep run-minor-conv run-f4 run-cs
 
 all: $(BINS)
 
@@ -81,3 +81,6 @@ run-minor-conv: $(BUILD)/minorarc2
 
 run-f4: $(BUILD)/fourthmoment
 	./$(BUILD)/fourthmoment 1
+
+run-cs: $(BUILD)/fourthmoment
+	./$(BUILD)/fourthmoment 2

@@ -15,9 +15,16 @@
  *     |int_m S^2 e(-an) da| <= (int_m |S|^4)^{1/2} * measure(m)^{1/2},
  *
  * and the classical bound uses the GLOBAL fourth moment
- * int_0^1 |S|^4 ~ N^2/log^2 N, which gives N/log N -- a factor of log N
- * TOO BIG.  That is the classical obstruction, and it is a bound, not a
- * measurement.
+ * int_0^1 |S|^4 ~ N^3 (weighted: S = sum log p e(a p)), so
+ * (int|S|^4)^{1/2} ~ N^{3/2}, which is a factor N^{1/2} TOO BIG
+ * compared with the main term 2 C_2 S(n) n.  That is the classical
+ * obstruction, and it is a bound, not a measurement.
+ *
+ * NOTE ON POWERS OF N: the Cauchy-Schwarz bound uses
+ * (int|S|^4)^{1/2}, i.e. the SQUARE ROOT of the fourth moment -- which
+ * is ||S||_4^2, NOT ||S||_4 = (int|S|^4)^{1/4}.  Confusing the two
+ * changes the apparent gap between N^{1/2} and N^{3/4}.  The gap is
+ * N^{1/2}; see docs/THEORY.md 1.7 for the direct measurement.
  *
  * This program MEASURES instead of bounding.  It computes, exactly:
  *
