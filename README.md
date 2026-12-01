@@ -283,9 +283,13 @@ conjecture. Any real proof must break one of them.
 * Verified: Chen's theorem for all even $n\le 200000$ (reproducible).
 * Verified: the minor arcs are measured, not just bounded — and the measurement
   shows the classical C-S obstruction is structural (see §4 above).
+* Verified: the fourth moment is measured exactly, and it **corrects** our own
+  theory doc — the scale is $N^3/\log^4N$, so the C-S gap is $N^{3/4}$, not
+  $N^{1/2}$ (see §5 above).
 * **Not proved:** the conjecture in general.
 
 ---
 
-*Built 2026-11-29; minor-arc experiments added 2026-11-30. See `docs/` for the
+*Built 2026-11-29; minor-arc experiments added 2026-11-30; fourth-moment
+measurement and theory correction added 2026-12-01. See `docs/` for the
 mathematical write-up.*
