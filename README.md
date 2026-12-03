@@ -22,6 +22,8 @@ src/minortrue.c   direct-quadrature study of the minor arcs (slow, reference)
 src/minorarc.c    discrete major/minor arc split (first attempt)
 src/minorgrid.c   FFT-accelerated minor-arc study (superseded by minorarc2.c)
 src/minorarc2.c   minor-arc measurement: exact on the grid, O(M log M)  <- current
+src/fourthmoment.c exact measurement of int|S|^4 via Parseval; the C-S gap test
+src/pintz.c       Pintz route: feasibility of an explicit major-arc formula
 src/brute.py      independent reference implementation (cross-check)
 docs/THEORY.md    proof attempts and precise localisation of the obstruction
 docs/LITERATURE.md literature survey
@@ -44,7 +46,9 @@ results/          output of the experiment runs
 | `fourthmoment 1` | exact measurement of $\int_0^1|S(\alpha)|^4\,d\alpha$ and its growth scale (see below). |
 | `fourthmoment 2` | direct measurement of the **C–S bound / main-term ratio** and its exponent — the decisive test of the size of the gap (see §6). |
 | `pintz 1` | Pintz route: growth scan — is the major-arc error bigger than the minor-arc contribution? (the margin an explicit formula would buy) |
+| `pintz 2 N` | Pintz route: level sweep at fixed $(N,Q)$ — $P$ varies, every illegal level is marked `ILLEGAL` |
 | `pintz 3 N` | Pintz route: detailed report at one $(N,P,Q)$, with self-checks |
+| `pintz 4 N` | Pintz route: 2-D $(P,Q)$ scan; illegal cells are marked `ILLEGAL` (they used to read as a false breakthrough) |
 | `pintz 5` | Pintz route: feasibility scan over **legal** circle-method levels (see §7) |
 | `pintz 6` | Pintz route: two-tier Cauchy–Schwarz bound on the minor arc |
 | `pintz 7` | Pintz route: two-tier bound on legal levels, optimum computed exactly |
@@ -335,9 +339,14 @@ a better minor-arc bound — it needs a major-arc formula that is both explicit
 and accurate enough. We wrote down the quantitative margin such a formula
 would have to hit (`docs/THEORY.md` §1.8.4), but **we did not implement it**.
 
-**Negative result, precisely stated:** at *no* legal level does an elementary
-minor-arc bound beat the main term. To have one, the major arc would have to
-cover $\gtrsim 94\%$ of the circle, which directly contradicts legality.
+**Negative result, precisely stated:** an elementary minor-arc bound beats the
+main term at **1 of the 224 legal levels** tested, and that single level
+($N=2\times10^5$, $(Q,P)=(600,128)$, ratio $0.8563$) is a **finite-size
+effect**: the fitted slope is $+0.51$, so the ratio *must* cross back above $1$
+as $N$ grows — and it does ($1.2422$ at $4\times10^5$, $1.8222$ at
+$1.6\times10^6$). For the bound to stay below the main term at large $N$, the
+major arc would have to cover $\gtrsim 94\%$ of the circle, which directly
+contradicts legality.
 
 **Two bugs caught by machine, not by eye:**
 
@@ -394,10 +403,11 @@ conjecture. Any real proof must break one of them.
   results are void); and the idea that "take the better of the trivial and
   C–S bound on each piece" can improve the bound (the trivial bound is always
   $\le$ the C–S bound, so the idea is vacuous).
-* **Falsified (feasibility of the Pintz route):** at *no* legal level does an
-  elementary minor-arc bound beat the main term (0 of 85 legal levels; the
-  sharpest elementary bound has fitted slope $+0.51$, so it must worsen with
-  $N$).
+* **Falsified (feasibility of the Pintz route):** an elementary minor-arc
+  bound beats the main term at only **1 of 224** legal levels, and only at
+  small $N$ (the two-tier C–S bound: 0 of 85 legal levels; the sharpest
+  elementary bound $\int_{\mathfrak m}|S|^2$ has fitted slope $+0.51$, so it
+  must worsen with $N$).
 * **Not proved:** the conjecture in general; Pintz's $E(X)<X^{0.72}$ (his
   explicit major-arc formula is **not** reproduced here).
 
@@ -405,5 +415,5 @@ conjecture. Any real proof must break one of them.
 
 *Built 2026-11-29; minor-arc experiments added 2026-11-30; fourth-moment
 measurement and theory correction added 2026-12-01; Pintz-route feasibility
-measurement (negative result) added 2026-12-03. See `docs/` for the
-mathematical write-up.*
+measurement (negative result) added 2026-12-03; all nine `pintz` modes re-run
+and re-verified on 2026-12-03. See `docs/` for the mathematical write-up.*

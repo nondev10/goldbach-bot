@@ -10,7 +10,7 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
 
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
         run-minor run-minor-sweep run-minor-conv run-f4 run-cs \
-        run-pintz-feas run-pintz-growth run-pintz-detail \
+        run-pintz-feas run-pintz-growth run-pintz-detail run-pintz-sweep run-pintz-2d \
         run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e
 
 all: $(BINS)
@@ -98,7 +98,9 @@ run-cs: $(BUILD)/fourthmoment
 #
 #   mode 1  growth scan: is the major-arc error bigger than the minor
 #           contribution?  (Pintz route's margin, as N grows)
+#   mode 2  level sweep at fixed (N, Q): P varies, legality is checked
 #   mode 3  detailed report at one (N, P, Q)
+#   mode 4  2-D (P, Q) scan; illegal cells are marked ILLEGAL
 #   mode 5  feasibility scan over legal levels (N, Q, P)
 #   mode 6  two-tier Cauchy-Schwarz at the classical level
 #   mode 7  two-tier Cauchy-Schwarz on LEGAL levels (exact optimum)
@@ -115,6 +117,14 @@ run-pintz-growth: $(BUILD)/pintz
 run-pintz-detail: $(BUILD)/pintz
 	./$(BUILD)/pintz 3 200000 > results/pintz_detail_2e5.txt 2>&1
 	@cat results/pintz_detail_2e5.txt
+
+run-pintz-sweep: $(BUILD)/pintz
+	./$(BUILD)/pintz 2 200000 > results/pintz_level_sweep.txt 2>&1
+	@tail -20 results/pintz_level_sweep.txt
+
+run-pintz-2d: $(BUILD)/pintz
+	./$(BUILD)/pintz 4 400000 > results/pintz_2d_scan.txt 2>&1
+	@tail -20 results/pintz_2d_scan.txt
 
 run-pintz-twotier: $(BUILD)/pintz
 	./$(BUILD)/pintz 6 > results/pintz_twotier.txt 2>&1

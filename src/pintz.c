@@ -733,7 +733,7 @@ int main(int argc, char **argv) {    int mode = 1;
          * within 'budget' of the main term, then r(n) > 0 follows.
          */
         printf("Pintz route: 2-D (P,Q) scan -- where does the C-S bound drop below the main term?\n");
-        printf("  N = %d,  M grid = smallest power of two > 2N\n", N);
+        printf("  N = %d,  M grid = smallest power of two > 4N\n", N);
         printf("  budget = 1 - CSbound/M  (allowed relative error of a major-arc formula)\n");
         printf("\n  ⚠️ 2026-12-03: ILLEGAL CELLS ARE MARKED ILLEGAL.  A level is legal iff\n");
         printf("     P(2Q-1) < N  and  2P < N  (the classical major arcs do not\n");
