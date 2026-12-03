@@ -220,6 +220,13 @@ $$\sum_{n \le x} \frac{\lambda(n)\lambda(n+1)}{n} = o(\log x).$$
 
 > **对本项目的意义**：这与我们在 `docs/THEORY.md` §1.3 的分析形成有意思的对照——我们说"minor arc 无法控制"，而 Pintz 的办法是**把主弧算得极其精确**，让 minor arc 的粗略上界（哪怕是 $O(X^{1/2})$ 量级）也足以压过主弧误差，从而得到幂次节省。**换句话说：他没有让 minor arc 变小，而是让主弧变得可以精确相消。** 这可能是更现实的路线。
 
+> **✅ 2026-12-03：已核实 arXiv 摘要原文。** 抓取 `https://arxiv.org/abs/1804.09084` 确认：摘要确实给出
+> “the number $E(X)$ of Goldbach exceptional even integers below $X$ satisfies the bound $E(X) < X^{0.72}$ for sufficiently large $X$”，并且明确指出关键依赖 **Part I 的主弧显式公式**（arXiv:1804.05561）。这条引用**可核查**。
+>
+> **🔴 本项目的立场（必须与上述定理区分）**：我们**没有**复现 Pintz 的深层显式公式，**没有**证明 $E(X)<X^{0.72}$。`src/pintz.c` 测的只是**算术可行性**——在多大的水平上、显式主弧公式需要多准，才能让圆法真的认证 $r(n)>0$。结论见 `docs/THEORY.md` §1.8，**其中包含一条负结果**（可证伪）：在**修正后的合法水平判据** $P(2Q-1)<N$ 下，**没有任何一个合法水平**能让纯初等的 minor arc 界压过主项。
+>
+> **⚠️ 一条我们发现并修正的文献级错误**：本项目 `src/pintz.c` 原先用的"主弧不重叠"判据是 $P(Q+1)<N$，这是**错的**（漏掉了另一个分母的弧宽）。正确条件是 $P(2Q-1)<N$（$q\neq q'$）且 $2P<N$（$q=q'$）。修正后旧结果作废。这条记在这里，因为它是**我们自己的**错误，不是文献的错误——但它同样属于“看似合理的数学断言必须实测/重推”的范畴。
+
 #### (iii) 短区间中的例外集
 
 > C. Jia, *On the exceptional set of Goldbach numbers in a short interval*, **Acta Arithmetica** **77** (1996) 207–287.

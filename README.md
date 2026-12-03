@@ -43,6 +43,13 @@ results/          output of the experiment runs
 | `minorarc2 3 N` | $M$-convergence test: is the measured minor arc real, or quadrature error? |
 | `fourthmoment 1` | exact measurement of $\int_0^1|S(\alpha)|^4\,d\alpha$ and its growth scale (see below). |
 | `fourthmoment 2` | direct measurement of the **C–S bound / main-term ratio** and its exponent — the decisive test of the size of the gap (see §6). |
+| `pintz 1` | Pintz route: growth scan — is the major-arc error bigger than the minor-arc contribution? (the margin an explicit formula would buy) |
+| `pintz 3 N` | Pintz route: detailed report at one $(N,P,Q)$, with self-checks |
+| `pintz 5` | Pintz route: feasibility scan over **legal** circle-method levels (see §7) |
+| `pintz 6` | Pintz route: two-tier Cauchy–Schwarz bound on the minor arc |
+| `pintz 7` | Pintz route: two-tier bound on legal levels, optimum computed exactly |
+| `pintz 8` | Pintz route: the **sharpest elementary bound** $\int_{\mathfrak m}|S|^2$ on legal levels |
+| `pintz 9` | Pintz route: end-to-end — how many $r(n)>0$ can the circle method certify without any cancellation estimate? |
 
 ---
 
@@ -290,6 +297,66 @@ instead of deriving it (§5 above). Three attempts, three failures:
 
 ---
 
+### 7. The Pintz route — feasibility measured, and a negative result
+
+Pintz (arXiv:1804.09084) reverses the strategy: instead of making the minor
+arc cancel, he computes the **major arc exactly** with a new explicit formula,
+so that even a crude minor-arc bound suffices. His theorem is
+$E(X)<X^{0.72}$ for sufficiently large $X$.
+
+**We did not reproduce that formula, and we do not claim the theorem.** What
+we measured is the *arithmetic feasibility* of the route.
+
+**First, a correction of our own.** The condition for the classical major arcs
+around $a/q$ not to overlap is
+
+$$P(2Q-1)<N\quad(q\neq q'),\qquad 2P<N\quad(q=q'),$$
+
+but the code used $P(Q+1)<N$ — which drops the other denominator's arc
+width. The old `results/pintz_feasibility.txt` is therefore **void**: 9 levels
+marked `legal=yes` are illegal under the correct criterion (e.g. $(P,Q)=(1024,149)$
+at $N=10^5$ has $P(2Q-1)=304128>10^5$, so the arcs overlap badly). After the
+fix, "the classical main term already suffices" holds only near $N=10^5$; for
+$N\ge 2\times10^5$ there is **no** usable level.
+
+**The experiments** (`src/pintz.c`, modes 5–9; every mode asserts
+mathematical invariants at runtime):
+
+| experiment | question | answer |
+|---|---|---|
+| two-tier C–S | split the minor arc at $\|S\|=T$: trivial bound on the shallow piece, C–S on the deep one — does it beat the main term? | always $\le$ the one-tier bound (asserted), but only 1.47–1.80× better; **0 of 85** legal levels beat the main term |
+| sharpest elementary bound | $\int_{\mathfrak m}|S|^2$ (triangle inequality, no cancellation at all) | **below** the main term at small $N$ (ratio 0.856) but the fitted slope is **$+0.51$** — it must get *worse* as $N$ grows |
+| end-to-end | how many even $n$ can the circle method actually certify? | using the **measured** minor arc: 100 %; using the **provable** trivial bound: 77.7 % → **5.3 %** as $N$ goes $10^5\to8\times10^5$ |
+
+**What this says.** The minor arc is *not* the problem: its actual contribution
+is only 1–6 % of the main term, while the C–S **upper bound** is 300–400 %.
+The obstruction is that the bound is far too loose. But the route does not need
+a better minor-arc bound — it needs a major-arc formula that is both explicit
+and accurate enough. We wrote down the quantitative margin such a formula
+would have to hit (`docs/THEORY.md` §1.8.4), but **we did not implement it**.
+
+**Negative result, precisely stated:** at *no* legal level does an elementary
+minor-arc bound beat the main term. To have one, the major arc would have to
+cover $\gtrsim 94\%$ of the circle, which directly contradicts legality.
+
+**Two bugs caught by machine, not by eye:**
+
+* *Catastrophic cancellation.* Writing $\int_{\mathfrak m}|S|^4$ as
+  $\int_0^1|S|^4-\int_{\mathfrak M}|S|^4$ subtracts two large numbers (the
+  global fourth moment is dominated by the major arc) and loses most of the
+  significant digits — enough at $N=1.6\times10^6$ to break an identity
+  assertion. Fixed by summing directly over the minor-arc grid points.
+* *Use-after-free.* `pintz` mode 6 called `main_term()` after `sieve_free()`,
+  reading a freed `spf_arr[]`. **AddressSanitizer pinned it to
+  `src/pintz.c:157`.** Without a sanitizer it looked like "out of memory at
+  large $N$".
+
+> **Lesson:** a runtime assertion of a *provable identity* catches bugs that
+> numerical self-checks miss. Both of the above were found by asserting, not
+> by comparing numbers.
+
+---
+
 ## Why this is not a proof
 
 Stated precisely (see `docs/THEORY.md` for the derivation):
@@ -321,10 +388,22 @@ conjecture. Any real proof must break one of them.
 * Verified: the fourth moment is measured exactly, and it **corrects** our own
   theory doc — the scale is $N^3/\log^4N$; the resulting C-S gap is
   $N^{1/2}$, confirmed by direct measurement of the gap itself (§5 above).
-* **Not proved:** the conjecture in general.
+* **Falsified (our own theory):** the old fourth-moment scale $N^2/\log^2N$;
+  the "just sharpen the moment bound and we're done" hope; our own
+  circle-method overlap criterion $P(Q+1)<N$ (correct: $P(2Q-1)<N$ — the old
+  results are void); and the idea that "take the better of the trivial and
+  C–S bound on each piece" can improve the bound (the trivial bound is always
+  $\le$ the C–S bound, so the idea is vacuous).
+* **Falsified (feasibility of the Pintz route):** at *no* legal level does an
+  elementary minor-arc bound beat the main term (0 of 85 legal levels; the
+  sharpest elementary bound has fitted slope $+0.51$, so it must worsen with
+  $N$).
+* **Not proved:** the conjecture in general; Pintz's $E(X)<X^{0.72}$ (his
+  explicit major-arc formula is **not** reproduced here).
 
 ---
 
 *Built 2026-11-29; minor-arc experiments added 2026-11-30; fourth-moment
-measurement and theory correction added 2026-12-01. See `docs/` for the
+measurement and theory correction added 2026-12-01; Pintz-route feasibility
+measurement (negative result) added 2026-12-03. See `docs/` for the
 mathematical write-up.*

@@ -6,10 +6,12 @@ SRC     := src
 
 BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         $(BUILD)/minorarc2 $(BUILD)/minortrue $(BUILD)/minorarc $(BUILD)/minorgrid \
-        $(BUILD)/fourthmoment
+        $(BUILD)/fourthmoment $(BUILD)/pintz
 
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
-        run-minor run-minor-sweep run-minor-conv run-f4 run-cs
+        run-minor run-minor-sweep run-minor-conv run-f4 run-cs \
+        run-pintz-feas run-pintz-growth run-pintz-detail \
+        run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e
 
 all: $(BINS)
 
@@ -38,6 +40,9 @@ $(BUILD)/minorgrid: $(SRC)/minorgrid.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/fourthmoment: $(SRC)/fourthmoment.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/pintz: $(SRC)/pintz.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/brute.py: $(SRC)/brute.py | $(BUILD)
@@ -84,3 +89,45 @@ run-f4: $(BUILD)/fourthmoment
 
 run-cs: $(BUILD)/fourthmoment
 	./$(BUILD)/fourthmoment 2
+
+# --- Pintz route: feasibility of the explicit major-arc formula -------------
+#
+# NOTE: modes 6/7/8/9 are SLOW (they run many levels); run them with
+# generous timeouts.  All of them assert mathematical invariants at
+# runtime and abort with a diagnostic if an invariant is violated.
+#
+#   mode 1  growth scan: is the major-arc error bigger than the minor
+#           contribution?  (Pintz route's margin, as N grows)
+#   mode 3  detailed report at one (N, P, Q)
+#   mode 5  feasibility scan over legal levels (N, Q, P)
+#   mode 6  two-tier Cauchy-Schwarz at the classical level
+#   mode 7  two-tier Cauchy-Schwarz on LEGAL levels (exact optimum)
+#   mode 8  the sharpest elementary bound int_m |S|^2 on LEGAL levels
+#   mode 9  end-to-end: how many r(n) can the circle method certify?
+run-pintz-feas: $(BUILD)/pintz
+	./$(BUILD)/pintz 5 > results/pintz_feasibility.txt 2>&1
+	@tail -20 results/pintz_feasibility.txt
+
+run-pintz-growth: $(BUILD)/pintz
+	./$(BUILD)/pintz 1 > results/pintz_growth.txt 2>&1
+	@cat results/pintz_growth.txt
+
+run-pintz-detail: $(BUILD)/pintz
+	./$(BUILD)/pintz 3 200000 > results/pintz_detail_2e5.txt 2>&1
+	@cat results/pintz_detail_2e5.txt
+
+run-pintz-twotier: $(BUILD)/pintz
+	./$(BUILD)/pintz 6 > results/pintz_twotier.txt 2>&1
+	@tail -10 results/pintz_twotier.txt
+
+run-pintz-twotier-legal: $(BUILD)/pintz
+	./$(BUILD)/pintz 7 > results/pintz_twotier_legal.txt 2>&1
+	@tail -10 results/pintz_twotier_legal.txt
+
+run-pintz-trivial: $(BUILD)/pintz
+	./$(BUILD)/pintz 8 > results/pintz_trivial_bound.txt 2>&1
+	@tail -8 results/pintz_trivial_bound.txt
+
+run-pintz-e2e: $(BUILD)/pintz
+	./$(BUILD)/pintz 9 > results/pintz_endtoend.txt 2>&1
+	@tail -8 results/pintz_endtoend.txt

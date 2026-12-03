@@ -1,0 +1,25 @@
+Pintz route: detailed report at N=200000, P=149.0, Q=149, M=1048576
+  pi(N) = 17984,  major measure = 0.148808,  minor measure = 0.851192
+  [self-check 1] R(150002) fft=197518.833754 brute=197518.833756 relerr=1.17e-11 OK
+  [self-check 2] minor(150002) fft=3452.58453965 direct=3452.58453969 relerr=1.25e-11 OK
+  [self-check 3] max |maj+min-R(n)| = 1.164e-10 OK
+
+  at n = N = 200000:
+    R(n)        = 3.515727e+05
+    M(n)        = 3.520793e+05   (2*C2*S(n)*(n-4))
+    R(n)/M(n)   = 0.998561
+    maj(n)      = 3.503435e+05   (= R - min)
+    min(n)      = 1.229227e+03
+    majerr(n)   = -1.735780e+03   (0.0049 of M)
+    |min|/M     = 0.003491
+
+  over even n in [100000,200000] (50001 values):
+    max |majerr|/M = 0.05495   rms = 0.01169
+    max |min|/M    = 0.06068   rms = 0.01226
+    max |R-M|/M    = 0.08105
+
+    THE DECISIVE COUNTS:
+    classical  |majerr|+|min| < M  fails for : 0 / 50001  (0.0000%)
+    Pintz route |min| < M            holds for : 50001 / 50001  (100.0000%)
+    => computing the major arc exactly would certify 0 more n
+    worst-case margin  min_n (1 - |min(n)|/M) = 0.939318
