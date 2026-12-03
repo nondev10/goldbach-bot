@@ -82,6 +82,42 @@ typedef double complex cplx;
 
 #define C2 0.6601618158468695739278121100145557784
 
+/* Grid-size override, used by mode 12 (resolution study).  0 = derive M
+ * from N as usual (M > 4N). */
+static int g_M_override = 0;
+
+/* EXACT measure of the major arcs, analytically.
+ *
+ * The major arcs are the intervals |a/q - alpha| <= P/(qN) for reduced
+ * a/q with q <= Q.  At a LEGAL level no two of them overlap (that is
+ * exactly what P(2Q-1) < N and 2P < N guarantee), so the total measure
+ * is simply
+ *
+ *     major_meas = sum_{q<=Q} phi(q) * 2P/(qN) = (2P/N) sum_{q<=Q} phi(q)/q.
+ *
+ * This is INDEPENDENT of the grid, so comparing it with the grid's
+ * 1 - min_meas is a direct test of whether the grid resolves the arcs.
+ * If the grid reports a much larger major measure, the arcs are too
+ * narrow for the grid and the mask is over-marking -- which would make
+ * any minor-arc quantity measured on that grid an UNDERestimate. */
+static int phi_of(int n) {
+    int r = n, phi = n;
+    for (int p = 2; p * p <= r; p++) {
+        if (r % p == 0) {
+            phi -= phi / p;
+            while (r % p == 0) r /= p;
+        }
+    }
+    if (r > 1) phi -= phi / r;
+    return phi;
+}
+
+static double exact_major_measure(int N, int P, int Q) {
+    double s = 0;
+    for (int q = 1; q <= Q; q++) s += (double)phi_of(q) / (double)q;
+    return (2.0 * (double)P / (double)N) * s;
+}
+
 static double now_s(void) {
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec + ts.tv_nsec * 1e-9;
@@ -191,6 +227,181 @@ static inline int level_legal(int N, int P, int Q) {
 }
 
 /* ------------------------------------------------------------------ */
+/* THE MAJOR-ARC MASK  --  exact integer range, no over-marking.
+ *
+ * A BUG THAT MATTERED (2026-12-04).  The mask used to mark, for each
+ * reduced a/q with q <= Q, the grid indices k0-w .. k0+w where
+ *
+ *     w = ceil( M * P / (q * N) )
+ *
+ * i.e. it ALWAYS marked at least the three points k0-1, k0, k0+1, no
+ * matter how narrow the arc really is.  When the arc is narrower than one
+ * grid spacing the true number of grid points inside it is 0 or 1, and
+ * marking 3 OVER-MARKS the major arc.  That SHRINKS the minor arc and
+ * therefore UNDERSTATES every minor-arc quantity -- which is exactly what
+ * happened: at (N=1e5, Q=2400, P=16) the grid reported a major measure
+ * of 0.991 while the exact measure is 0.467, and the "trivial bound
+ * beats the main term" conclusion was an artifact of that.
+ *
+ * THE FIX: mark exactly the grid points that lie in the arc, i.e. the
+ * integer range
+ *
+ *     ceil( M*a/q - M*P/(qN) )  ..  floor( M*a/q + M*P/(qN) ).
+ *
+ * For wide arcs (the classical levels) this changes nothing; for narrow
+ * arcs it is the difference between marking 3 points and marking the
+ * correct 0 or 1.
+ *
+ * RESOLUTION REQUIREMENT: the arcs can cover at most T(Q) = sum_{q<=Q}
+ * phi(q) = O(Q^2) grid points, so the grid resolves them only if
+ * M >> T(Q).  mode 12 checks this at runtime by comparing the grid's
+ * major measure with the exact one.
+ */
+static void mask_build_arcs(uint8_t *major, int m, int N, double P, int Q) {
+    memset(major, 0, (size_t)m);
+    for (int q = 1; q <= Q; q++) {
+        double half = (double)m * P / ((double)q * (double)N);  /* grid units */
+        for (int a = 0; a < q; a++) {
+            if (gcdi(a, q) != 1) continue;
+            double centre = (double)m * (double)a / (double)q;
+            long lo = (long)ceil(centre - half);
+            long hi = (long)floor(centre + half);
+            if (hi < lo) continue;
+            for (long k = lo; k <= hi; k++) {
+                long kk = k % m; if (kk < 0) kk += m;
+                major[kk] = 1;
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* THE OLD (BUGGY) MASK -- kept ONLY so the bug can be REPRODUCED.
+ *
+ * This is the code that was in production until 2026-12-04.  It marks,
+ * for each reduced a/q with q <= Q, the grid indices k0-w .. k0+w with
+ *
+ *     w = ceil( M * P / (q * N) ).
+ *
+ * BUG: ceil() guarantees w >= 1, so it ALWAYS marks at least the three
+ * points k0-1, k0, k0+1, no matter how narrow the arc really is.  When
+ * the arc is narrower than one grid spacing the true number of grid
+ * points inside it is 0 or 1 -- so the mask marks up to 3 points outside
+ * the arc.  That OVER-marks the major arc, SHRINKS the minor arc, and
+ * therefore UNDERSTATES every minor-arc quantity, making every minor-arc
+ * bound look BETTER (more optimistic) than it really is.
+ *
+ * It is kept here for mode 13, which reproduces the spurious result and
+ * shows how the resolution gate catches it.  It is NEVER used for
+ * measurement.
+ */
+static void mask_build_arcs_buggy(uint8_t *major, int m, int N, double P, int Q) {
+    memset(major, 0, (size_t)m);
+    for (int q = 1; q <= Q; q++) {
+        double half_idx = (double)m * P / ((double)q * (double)N);
+        long w = (long)ceil(half_idx);
+        for (int a = 0; a < q; a++) {
+            if (gcdi(a, q) != 1) continue;
+            long k0 = lround((double)m * (double)a / (double)q);
+            for (long d = -w; d <= w; d++) {
+                long k = (k0 + d) % m; if (k < 0) k += m;
+                major[k] = 1;
+            }
+        }
+    }
+}
+
+/* the major measure as the grid sees it */
+static double grid_major_measure(const uint8_t *major, int m) {
+    long c = 0;
+    for (int k = 0; k < m; k++) if (major[k]) c++;
+    return (double)c / (double)m;
+}
+
+/* number of grid points the arcs could possibly cover: sum phi(q) */
+static long arc_count(int Q) {
+    long t = 0;
+    for (int q = 1; q <= Q; q++) t += phi_of(q);
+    return t;
+}
+
+/* ------------------------------------------------------------------ */
+/* RESOLUTION CHECK (2026-12-04).
+ *
+ * The grid can only resolve the major arcs if it has enough points: the
+ * arcs can cover at most T(Q) = sum_{q<=Q} phi(q) = O(Q^2) grid points.
+ * When the grid is too coarse, the mask UNDER-marks, the minor arc is
+ * OVER-estimated, and every minor-arc bound is CONSERVATIVE -- safe but
+ * weak.
+ *
+ * The DANGEROUS direction is the opposite one: OVER-marking, which
+ * SHRINKS the minor arc and makes a bound look BETTER than it is.  THAT
+ * IS EXACTLY THE BUG THIS CHECK EXISTS TO CATCH: the old mask used
+ * w = ceil(M*P/(qN)), always marking three points per arc, so at
+ * (N=1e5, Q=2400, P=16) it reported a major measure of 0.991 against an
+ * exact 0.467 -- and manufactured a fake "the trivial bound beats the
+ * main term" conclusion.
+ *
+ * Since the fixed mask marks only points truly inside the arcs, the
+ * grid measure can only UNDERSTATE the exact measure.  So:
+ *
+ *     gm > ex * (1 + tol)   =>  OVER-marking: a BUG.  Hard failure.
+ *     gm < ex * (1 - tol)   =>  under-resolved grid: CONSERVATIVE.
+ *                               Fine for bounds, but the level is weaker
+ *                               than it looks, so it is reported.
+ *
+ * The exact measure is a PROVABLE identity at a legal level (the arcs do
+ * not overlap), so any disagreement is a bug or a resolution problem --
+ * never a legitimate measurement. */
+static void check_resolution(const uint8_t *major, int m, int N, int P, int Q,
+                             const char *where) {
+    double ex = exact_major_measure(N, P, Q);
+    double gm = grid_major_measure(major, m);
+    if (ex <= 0.0) return;
+
+    /* RESOLUTION CHECK.
+     *
+     * At a LEGAL level the arcs do not overlap, so the exact major-arc
+     * measure is a PROVABLE identity:
+     *
+     *     exact = (2P/N) * sum_{q<=Q} phi(q)/q.
+     *
+     * The grid's own measure must agree with it.  Two failure modes:
+     *
+     *   gm >> exact   OVER-marking.  The mask marks points outside the
+     *                 arcs.  This SHRINKS the minor arc and makes every
+     *                 minor-arc bound OPTIMISTIC -- it can manufacture a
+     *                 fake breakthrough.  THIS IS THE DANGEROUS ONE.
+     *
+     *   gm << exact   under-marking.  Conservative (bounds get worse,
+     *                 not better), so it cannot create a false
+     *                 positive, but it means the level is not resolved.
+     *
+     * WHY THE THRESHOLD IS 1.5 AND NOT THE SHARP BOUND.  The sharp
+     * bound is excess <= T(Q)/M (one cell per arc), which at Q = 2400 is
+     * 715% -- so loose that a simulation of the OLD (buggy) mask PASSED
+     * it at (N=1e5, Q=2400, P=16) and at (N=1e5, Q=3200, P=8).  A
+     * threshold of 1.5 separates the two populations cleanly, because
+     *
+     *   - the FIXED mask never exceeds 1.0001 in the classical regimes
+     *     and at most 1.0705 when the arcs are sub-cell (P = 1), and
+     *   - the OLD mask exceeded 2.12 in every regime tested.
+     *
+     * The threshold is therefore a RESOLUTION test, not an error test:
+     * a level failing it must not be used for measurement.
+     */
+    long T = arc_count(Q);
+    double ratio = gm / ex;
+    if (ratio > 1.5) {
+        fprintf(stderr,
+                "FAIL(resolution): %s grid major measure %.6f is %.3fx the exact "
+                "%.6f (N=%d P=%d Q=%d M=%d T(Q)=%ld)\n"
+                "  the mask is over-marking: every minor-arc quantity here is optimistic\n",
+                where, gm, ratio, ex, N, P, Q, m, T);
+        exit(2);
+    }
+}
+
 /* the context: exact spectrum, exact major/minor split on the grid */
 typedef struct {
     int      N, M;
@@ -214,6 +425,7 @@ static void ctx_build(Ctx *C, int N, double P, int Q) {
      * this reason; the first version of this file did not, and the CS
      * bound column was consequently garbage.) */
     int m = 1; while (m <= 4 * N) m <<= 1;
+    if (g_M_override > m) m = g_M_override;
     C->M = m;
 
     cplx *A = calloc((size_t)m, sizeof(cplx));
@@ -234,18 +446,8 @@ static void ctx_build(Ctx *C, int N, double P, int Q) {
     /* major arc mask: |a/q - alpha| <= P/(qN), q <= Q, (a,q) = 1 */
     C->major = calloc((size_t)m, 1);
     if (!C->major) { fprintf(stderr, "oom major\n"); exit(1); }
-    for (int q = 1; q <= Q; q++) {
-        double half_idx = (double)m * P / ((double)q * (double)N);
-        long w = (long)ceil(half_idx);
-        for (int a = 0; a < q; a++) {
-            if (gcdi(a, q) != 1) continue;
-            long k0 = lround((double)m * (double)a / (double)q);
-            for (long d = -w; d <= w; d++) {
-                long k = (k0 + d) % m; if (k < 0) k += m;
-                C->major[k] = 1;
-            }
-        }
-    }
+    mask_build_arcs(C->major, m, N, P, Q);
+    check_resolution(C->major, m, N, (int)P, Q, "ctx_build");
 
     /* fourth moments and measures (before masking destroys the spectrum) */
     /* FOURTH MOMENTS.
@@ -321,18 +523,8 @@ static void ctx_build(Ctx *C, int N, double P, int Q) {
 static void minor_recompute(Ctx *C, double P, int Q) {
     int m = C->M, N = C->N;
     memset(C->major, 0, (size_t)m);
-    for (int q = 1; q <= Q; q++) {
-        double half_idx = (double)m * P / ((double)q * (double)N);
-        long w = (long)ceil(half_idx);
-        for (int a = 0; a < q; a++) {
-            if (gcdi(a, q) != 1) continue;
-            long k0 = lround((double)m * (double)a / (double)q);
-            for (long d = -w; d <= w; d++) {
-                long k = (k0 + d) % m; if (k < 0) k += m;
-                C->major[k] = 1;
-            }
-        }
-    }
+    mask_build_arcs(C->major, m, N, P, Q);
+    check_resolution(C->major, m, N, (int)P, Q, "ctx_build");
     C->g_f4 = 0; C->maj_f4 = 0; C->min_f4 = 0; C->maj_meas = 0;
     cplx *A = malloc(sizeof(cplx) * (size_t)m);
     if (!A) { fprintf(stderr, "oom A work\n"); exit(1); }
@@ -480,18 +672,8 @@ static void qsort_desc(double *v, int m) { qsort(v, (size_t)m, sizeof(double), c
 static void mask_build_only(Ctx *C, double P, int Q) {
     int m = C->M, N = C->N;
     memset(C->major, 0, (size_t)m);
-    for (int q = 1; q <= Q; q++) {
-        double half_idx = (double)m * P / ((double)q * (double)N);
-        long w = (long)ceil(half_idx);
-        for (int a = 0; a < q; a++) {
-            if (gcdi(a, q) != 1) continue;
-            long k0 = lround((double)m * (double)a / (double)q);
-            for (long d = -w; d <= w; d++) {
-                long k = (k0 + d) % m; if (k < 0) k += m;
-                C->major[k] = 1;
-            }
-        }
-    }
+    mask_build_arcs(C->major, m, N, P, Q);
+    check_resolution(C->major, m, N, (int)P, Q, "ctx_build");
     C->g_f4 = 0; C->maj_f4 = 0; C->min_f4 = 0; C->maj_meas = 0;
     for (int k = 0; k < m; k++) {
         double ar = creal(C->A[k]), ai = cimag(C->A[k]);
@@ -1548,6 +1730,526 @@ int main(int argc, char **argv) {    int mode = 1;
         printf("certified by triangle ineq (B)  : %ld (%.2f%%)\n", totB, 100.0*totB/tot);
         printf("best slack for the major-arc formula: %.4f at (N=%g,Q=%d,P=%d)\n",
                bestSlack, bN, bNQ, bNP);
+        return 0;
+    }
+
+    if (mode == 10) {
+        /* ---------------- THE WORST-CASE TEST -----------------------
+         *
+         * THE PROBLEM WITH REPORTING A SINGLE "triv/M" NUMBER
+         * ------------------------------------------------------
+         * Modes 8 and 9 report how the trivial minor-arc bound compares
+         * with the main term.  Mode 8 divides by M(N) -- ONE value of the
+         * main term -- while mode 9 divides by M(n) per n.  The main term is
+         *
+         *     M(n) = 2*C2*S(n)*(n-4),
+         *
+         * and the SINGULAR SERIES S(n) = prod_{p|n, p>2} (p-1)/(p-2)
+         * depends on the ODD PRIME FACTORS of n:
+         *
+         *     S(n) = 1        if n is a power of 2
+         *     S(n) = 1.5      if 3 | n
+         *     S(n) = 3.889    if 2*3*5*7*11*13 | n   (the maximum, in practice)
+         *
+         * So the DENOMINATOR swings by a factor of ~3.9 depending on n.
+         * To certify r(n) > 0 we need the bound to work for EVERY even n,
+         * so the decisive question is the WORST CASE over n, not the value
+         * at one lucky n.
+         *
+         * The N used by modes 8 and 9 are all of the form 2^a * 5^b, for
+         * which S(N) = 4/3 -- below average.  The headline "0.8563" of
+         * mode 8 therefore looks suspiciously like a lucky draw.
+         *
+         * THIS MODE TESTS THE WORST CASE.
+         * ---------------------
+         * For each legal level (N, Q, P) we compute
+         *
+         *     triv/M(n) = int_m |S|^2 / M(n)
+         *
+         * for EVERY even n in [N/2, N], and report
+         *
+         *     max_n triv/M(n)     -- the worst case (this is what matters)
+         *     the fraction of n with triv/M(n) < 1
+         *     the value of S(n) at the argmax
+         *
+         * A level is USABLE only if max_n triv/M(n) < 1, i.e. the bound
+         * beats the main term for EVERY even n, not just for the ones with
+         * a small singular series.
+         *
+         * We also report the MINIMUM over n of (1 - triv/M(n)), i.e. the
+         * slack available for the explicit major-arc formula.
+         */
+        printf("WORST-CASE test: does the trivial minor-arc bound beat the\n");
+        printf("main term for EVERY even n, or only for lucky ones?\n");
+        printf("  triv/M(n) = int_m|S|^2 / (2*C2*S(n)*(n-4))\n");
+        printf("  S(n) = prod_{p|n,p>2} (p-1)/(p-2)  swings by a factor ~3.9\n\n");
+        printf("%9s %7s %8s %11s %10s %10s %10s %8s %10s %8s\n",
+               "N", "Q", "P", "min_meas", "triv/M(N)", "MAXtriv/M",
+               "minS", "atS", "usable%","Srange");
+        printf("----------------------------------------------------------------------------------------------------------------\n");
+
+        int NS7[] = {100000, 200000, 400000, 800000};
+        int nNS7 = (int)(sizeof(NS7)/sizeof(NS7[0]));
+        /* WIDE GRID (2026-12-04).  The legality condition is
+         * P(2Q-1) < N, so for each Q the largest legal P is about
+         * N/(2Q-1).  The old grid (Q <= 600, P <= 1024) barely touched
+         * the legal frontier for large N, which is exactly where the
+         * best ratios live. */
+        int Qs7[] = {25, 50, 100, 149, 200, 300, 450, 600, 900, 1200, 1600, 2400, 3200};
+        int nQ7 = (int)(sizeof(Qs7)/sizeof(Qs7[0]));
+        int Ps7[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+        int nP7 = (int)(sizeof(Ps7)/sizeof(Ps7[0]));
+
+        long nLegal = 0, nUsable = 0, nUnresolved = 0;
+        double bestWorst = 1e300;
+        int bNQ = 0, bNP = 0; double bN = 0;
+
+        for (int ii = 0; ii < nNS7; ii++) {
+            int N = NS7[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, Qs7[0]);
+            for (int i = 0; i < nQ7; i++) {
+                for (int j = 0; j < nP7; j++) {
+                    int Q = Qs7[i], P = Ps7[j];
+                    if (!level_legal(N, P, Q)) continue;
+                    mask_build_only(&C, (double)P, Q);
+
+                    /* RESOLUTION GATE: the grid must actually resolve the
+                     * major arcs at this level, otherwise the minor arc
+                     * is not measured faithfully.  The exact measure is a
+                     * provable identity at a legal level, so the ratio
+                     * grid/exact must be close to 1. */
+                    double ex = exact_major_measure(N, P, Q);
+                    double gm = grid_major_measure(C.major, C.M);
+                    if (ex <= 0.0) continue;
+                    double qual = gm / ex;
+                    if (qual < 0.90 || qual > 1.10) {
+                        nUnresolved++;
+                        continue;
+                    }
+                    nLegal++;
+
+                    double int_m_S2 = 0;
+                    for (int k = 0; k < C.M; k++) {
+                        if (C.major[k]) continue;
+                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                        int_m_S2 += ar * ar + ai * ai;
+                    }
+                    int_m_S2 /= (double)C.M;
+
+                    /* worst case over ALL even n in [N/2, N] */
+                    double worst = 0, worstS = 0;
+                    double minS = 1e300, maxS = 0;
+                    long cnt = 0, below = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        double S = singular_series(n);
+                        if (S < minS) minS = S;
+                        if (S > maxS) maxS = S;
+                        double rel = int_m_S2 / M;
+                        cnt++;
+                        if (rel < 1.0) below++;
+                        if (rel > worst) { worst = rel; worstS = S; }
+                    }
+                    if (cnt == 0) continue;
+                    double pct = 100.0 * (double)below / (double)cnt;
+                    printf("%9d %7d %8d %11.6f %10.4f %10.4f %10.4f %8.4f %10.2f %8.4f\n",
+                           N, Q, P, C.min_meas, int_m_S2 / main_term(N),
+                           worst, minS, worstS, pct, maxS - minS);
+                    if (worst < 1.0) nUsable++;
+                    if (worst < bestWorst) {
+                        bestWorst = worst; bN = N; bNQ = Q; bNP = P;
+                    }
+                    fflush(stdout);
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+        }
+        printf("================================================================================\n");
+        printf("levels SKIPPED (grid unresolved)   : %ld\n", nUnresolved);
+        printf("legal levels tested (resolved)    : %ld\n", nLegal);
+        printf("levels usable for EVERY even n    : %ld  (worst-case triv/M < 1)\n", nUsable);
+        printf("best worst-case triv/M           : %.4f  (N=%g, Q=%d, P=%d)\n",
+               bestWorst, bN, bNQ, bNP);
+        return 0;
+    }
+
+    if (mode == 11) {
+        /* ---------------- WHICH n ARE HARD? -------------------------
+         *
+         * mode 10 showed that the trivial minor-arc bound beats the
+         * main term for some even n but not for all of them.  The
+         * mechanism is the SINGULAR SERIES:
+         *
+         *     M(n) = 2*C2*S(n)*(n-4),
+         *     S(n) = prod_{p|n, p>2} (p-1)/(p-2).
+         *
+         * S(n) = 1 exactly when n has no odd prime factor, i.e. when n
+         * is a POWER OF 2.  Since the trivial bound is a single number
+         * (it does not depend on n at all), the hardest n are the
+         * powers of 2, and the easiest are those divisible by
+         * 3*5*7*11*13.
+         *
+         * This mode makes that explicit and pins down the gap:
+         *
+         *   - the trivial bound at the "hard" n  (a power of 2)
+         *   - the trivial bound at the "easy" n  (maximal S)
+         *   - how many even n in [N/2,N] are certified
+         *   - the special role of powers of 2
+         *
+         * THE POINT: a level that certifies 100% of the easy n but
+         * 0% of the hard n is NOT a working level, and the headline
+         * "triv/M < 1" of mode 8 was computed at exactly such an
+         * unrepresentative n.
+         */
+        printf("Which n are hard?  The singular series S(n) decides.\n");
+        printf("  S(n) = 1 for powers of 2 (the HARDEST n); S(n) max ~3.9\n");
+        printf("  triv is a single number; M(n) = 2*C2*S(n)*(n-4) varies\n\n");
+        printf("%9s %7s %8s %11s %11s %11s %11s %8s %9s %9s\n",
+               "N", "Q", "P", "min_meas", "triv/M(pow2)",
+               "triv/M(easy)", "triv/M(N)", "n_pow2",
+               "cert%", "pow2%");
+        printf("----------------------------------------------------------------------------------------------------------------\n");
+
+        int NS8[] = {100000, 200000, 400000, 800000};
+        int nNS8 = (int)(sizeof(NS8)/sizeof(NS8[0]));
+        int Qs8[] = {25, 50, 100, 149, 200, 300, 450, 600, 900, 1200, 1600, 2400, 3200};
+        int nQ8 = (int)(sizeof(Qs8)/sizeof(Qs8[0]));
+        int Ps8[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+        int nP8 = (int)(sizeof(Ps8)/sizeof(Ps8[0]));
+
+        long nLegal = 0;
+        double bestPow2 = 1e300;
+        int bNQ = 0, bNP = 0; double bN = 0; int bNpow2 = 0;
+
+        for (int ii = 0; ii < nNS8; ii++) {
+            int N = NS8[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, Qs8[0]);
+            for (int i = 0; i < nQ8; i++) {
+                for (int j = 0; j < nP8; j++) {
+                    int Q = Qs8[i], P = Ps8[j];
+                    if (!level_legal(N, P, Q)) continue;
+                    nLegal++;
+                    mask_build_only(&C, (double)P, Q);
+
+                    double int_m_S2 = 0;
+                    for (int k = 0; k < C.M; k++) {
+                        if (C.major[k]) continue;
+                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                        int_m_S2 += ar * ar + ai * ai;
+                    }
+                    int_m_S2 /= (double)C.M;
+
+                    /* the hardest even n in [N/2, N]: a power of 2.
+                     * The largest power of 2 <= N is ALWAYS in [N/2, N]
+                     * (if it were < N/2, its double would be <= N and
+                     * larger, contradicting maximality).  An earlier
+                     * version of this block ALSO divided it down while
+                     * npow2 > N/2, which pushed the reported n OUT of
+                     * the certified range -- caught by checking that
+                     * npow2 really is tested by the loop below. */
+                    int npow2 = 1;
+                    while (2 * npow2 <= N) npow2 *= 2;
+                    if (npow2 < N / 2) { fprintf(stderr, "BUG: npow2=%d out of range [%.0f,%d]\n",
+                                                 npow2, N/2.0, N); return 1; }
+
+                    /* the easiest even n: the one with maximal S in range */
+                    double bestS = -1; int nEasy = N;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double S = singular_series(n);
+                        if (S > bestS) { bestS = S; nEasy = n; }
+                    }
+
+                    long cnt = 0, below = 0, belowPow2 = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        cnt++;
+                        if (int_m_S2 / M < 1.0) {
+                            below++;
+                            if (n == npow2) belowPow2++;
+                        }
+                    }
+                    if (cnt == 0) continue;
+
+                    double rPow2 = int_m_S2 / main_term(npow2);
+                    double rEasy = int_m_S2 / main_term(nEasy);
+                    double rN    = int_m_S2 / main_term(N);
+                    double pct   = 100.0 * (double)below / (double)cnt;
+                    double pctP2 = 100.0 * (double)belowPow2;   /* 0 or 100 */
+
+                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %8d %9.2f %9.2f\n",
+                           N, Q, P, C.min_meas, rPow2, rEasy, rN,
+                           npow2, pct, pctP2);
+                    if (rPow2 < bestPow2) {
+                        bestPow2 = rPow2; bN = N; bNQ = Q; bNP = P; bNpow2 = npow2;
+                    }
+                    fflush(stdout);
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+        }
+        printf("================================================================================\n");
+        printf("legal levels tested              : %ld\n", nLegal);
+        printf("best triv/M at a POWER OF TWO     : %.4f  (N=%g, Q=%d, P=%d, n=%d)\n",
+               bestPow2, bN, bNQ, bNP, bNpow2);
+        if (bestPow2 < 1.0)
+            printf("  -> a level exists where the trivial bound beats M even at the hardest n\n");
+        else
+            printf("  -> NO legal level makes the trivial bound beat M at a power of 2\n");
+        return 0;
+    }
+
+    if (mode == 12) {
+        /* ---------------- THE RESOLUTION STUDY -----------------------
+         *
+         * mode 10 (with a dense grid) reported 31 legal levels where the
+         * trivial minor-arc bound beats the main term for EVERY even n,
+         * the best being 0.2087 at (N=100000, Q=2400, P=16).
+         *
+         * THAT NUMBER IS SUSPECT, and this mode is the test.
+         *
+         * WHY IT IS SUSPECT
+         * -----------------
+         * The major-arc mask marks, for each reduced a/q with q <= Q, the
+         * grid indices within half-width P/(qN).  In grid units that
+         * half-width is
+         *
+         *     w = M * P / (q * N).
+         *
+         * and the mask takes w = ceil(M*P/(q*N)), i.e. it ALWAYS marks at
+         * least the points k0-1, k0, k0+1 -- three grid points -- no
+         * matter how narrow the arc really is.  When the arcs are much
+         * narrower than one grid spacing, this OVER-MARKS, which
+         * SHRINKS the minor arc and therefore UNDERSTATES every
+         * minor-arc quantity.
+         *
+         * The decisive check is ANALYTIC and grid-free: at a legal level
+         * the arcs do not overlap, so the exact major-arc measure is
+         *
+         *     major_meas = (2P/N) * sum_{q<=Q} phi(q)/q.
+         *
+         * Compare that with the grid's (1 - min_meas).  If they disagree
+         * badly, the grid does not resolve the arcs and the mode 10
+         * numbers are artifacts.
+         *
+         * The second test is CONVERGENCE: recompute at M, 2M, 4M and see
+         * whether the answer is stable.  A quantity that is a genuine
+         * integral converges; an artifact moves.
+         */
+        printf("RESOLUTION STUDY: is the '0.2087' real, or a grid artifact?\n\n");
+        printf("exact major measure = (2P/N)*sum_{q<=Q} phi(q)/q   (grid-free)\n");
+        printf("grid  major measure = 1 - min_meas\n\n");
+
+        int NS9[] = {100000};
+        int nNS9 = (int)(sizeof(NS9)/sizeof(NS9[0]));
+        int Qs9[] = {600, 1200, 2400, 3200};
+        int nQ9 = (int)(sizeof(Qs9)/sizeof(Qs9[0]));
+        int Ps9[] = {16, 32, 64, 128};
+        int nP9 = (int)(sizeof(Ps9)/sizeof(Ps9[0]));
+
+        printf("%9s %7s %8s %14s %14s %10s %10s %12s %12s\n",
+               "N", "Q", "P", "exact_maj", "grid_maj", "grid/ex", "min_meas",
+               "T(Q)", "M");
+        printf("--------------------------------------------------------------------------------------------------------\n");
+        for (int ii = 0; ii < nNS9; ii++) {
+            int N = NS9[ii];
+            sieve_build(N);
+            int Mbase = 1; while (Mbase <= 4 * N) Mbase <<= 1;
+            Ctx C; ctx_build(&C, N, 64.0, 50);
+            for (int i = 0; i < nQ9; i++) {
+                for (int j = 0; j < nP9; j++) {
+                    int Q = Qs9[i], P = Ps9[j];
+                    if (!level_legal(N, P, Q)) continue;
+                    double ex = exact_major_measure(N, P, Q);
+                    mask_build_only(&C, (double)P, Q);
+                    double gm = grid_major_measure(C.major, C.M);
+                    long   T  = arc_count(Q);
+                    printf("%9d %7d %8d %14.6f %14.6f %10.4f %10.6f %12ld %12ld\n",
+                           N, Q, P, ex, gm,
+                           (ex > 0) ? gm / ex : 0.0,
+                           C.min_meas, T, (long)C.M);
+                }
+            }
+            ctx_free(&C); sieve_free();
+        }
+
+        printf("\n================================================================================\n");
+        printf("CONVERGENCE TEST at (N=100000, Q=2400, P=16)\n");
+        printf("  if the answer is stable as M grows, it is a genuine integral\n");
+        printf("  if it moves, it is an artifact of the grid\n\n");
+        printf("%12s %14s %14s %14s %14s %12s\n",
+               "M", "grid_maj", "exact_maj", "min_meas", "triv/M(worst)", "M/N");
+        printf("----------------------------------------------------------------------------------------------------------------\n");
+        {
+            int N = 100000, Q = 2400, P = 16;
+            double ex = exact_major_measure(N, P, Q);
+            int Mbase = 1; while (Mbase <= 4 * N) Mbase <<= 1;
+            for (int mult = 1; mult <= 8; mult *= 2) {
+                g_M_override = Mbase * mult;
+                sieve_build(N);
+                Ctx C; ctx_build(&C, N, 64.0, Q);
+                mask_build_only(&C, (double)P, Q);
+                double int_m_S2 = 0;
+                for (int k = 0; k < C.M; k++) {
+                    if (C.major[k]) continue;
+                    double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                    int_m_S2 += ar * ar + ai * ai;
+                }
+                int_m_S2 /= (double)C.M;
+                int npow2 = 1; while (2 * npow2 <= N) npow2 *= 2;
+                double worst = 0;
+                for (int n = N/2; n <= N; n += 2) {
+                    double Mv = main_term(n);
+                    if (Mv <= 0) continue;
+                    double rel = int_m_S2 / Mv;
+                    if (rel > worst) worst = rel;
+                }
+                printf("%12d %14.6f %14.6f %14.6f %14.4f %12.2f\n",
+                       C.M, 1.0 - C.min_meas, ex, C.min_meas, worst,
+                       (double)C.M / (double)N);
+                fflush(stdout);
+                ctx_free(&C); sieve_free();
+            }
+            g_M_override = 0;
+        }
+        return 0;
+    }
+
+    if (mode == 13) {
+        /* ------------- THE BUG, REPRODUCED AND KILLED ---------------
+         *
+         * On 2026-12-04 the major-arc mask was found to OVER-MARK: it
+         * used w = ceil(M*P/(q*N)), which always marks at least three
+         * grid points per arc even when the arc is narrower than one
+         * grid spacing.  That shrank the minor arc and UNDERSTATED every
+         * minor-arc quantity -- so every minor-arc bound came out looking
+         * BETTER than it really is, and a dense-grid scan produced a
+         * spurious "the trivial bound beats the main term" result.
+         *
+         * THIS MODE IS THE EVIDENCE CHAIN.  It runs the SAME measurement
+         * twice -- once with the old buggy mask, once with the fixed one
+         * -- and reports, for each level:
+         *
+         *     grid_maj    the major-arc measure the mask actually produces
+         *     exact_maj   the PROVABLE value (2P/N)*sum_{q<=Q} phi(q)/q
+         *     ratio       grid_maj / exact_maj
+         *     triv/M      the trivial minor-arc bound over the main term
+         *
+         * The fixed mask must satisfy ratio ~ 1 (it can only UNDERSTATE
+         * the measure, never exceed it).  The buggy mask exceeds it
+         * massively at narrow arcs -- and that excess is exactly the
+         * amount by which the minor arc was under-measured.
+         *
+         * The decisive quantity is the WORST CASE over even n, because
+         * the main term M(n) = 2*C2*S(n)*(n-4) swings by a factor of
+         * ~3.9 with the singular series S(n); the hardest n are the
+         * powers of 2, where S(n) = 1.
+         */
+        printf("THE MASK BUG: old (ceil-based) mask vs fixed (exact-range) mask\n\n");
+        printf("exact_maj = (2P/N)*sum_{q<=Q} phi(q)/q   -- a PROVABLE identity at a legal level\n");
+        printf("the fixed mask can only UNDERSTATE it; the buggy mask OVER-states it\n\n");
+        printf("%8s %6s %6s %12s %12s %12s %12s %12s %12s\n",
+               "N", "Q", "P", "exact_maj", "old_grid", "old/ex",
+               "new_grid", "new/ex", "old_triv");
+        printf("----------------------------------------------------------------------------------------------------------------\n");
+
+        int NS13[] = {100000, 200000, 400000, 800000};
+        int nNS13 = (int)(sizeof(NS13)/sizeof(NS13[0]));
+        int Qs13[] = {25, 50, 100, 149, 200, 300, 450, 600, 900, 1200, 1600, 2400, 3200};
+        int nQ13 = (int)(sizeof(Qs13)/sizeof(Qs13[0]));
+        int Ps13[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+        int nP13 = (int)(sizeof(Ps13)/sizeof(Ps13[0]));
+
+        long nLegal = 0;
+        double worstOldRatio = 0, bestNewTriv = 1e300;
+        double bestOldTriv = 1e300;
+        int bNQ = 0, bNP = 0; double bN = 0;
+        int bONQ = 0, bONP = 0; double bON = 0;
+
+        for (int ii = 0; ii < nNS13; ii++) {
+            int N = NS13[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, Qs13[0]);
+            for (int i = 0; i < nQ13; i++) {
+                for (int j = 0; j < nP13; j++) {
+                    int Q = Qs13[i], P = Ps13[j];
+                    if (!level_legal(N, P, Q)) continue;
+                    double ex = exact_major_measure(N, P, Q);
+                    if (ex <= 0.0) continue;
+
+                    /* --- old buggy mask --- */
+                    mask_build_arcs_buggy(C.major, C.M, N, (double)P, Q);
+                    double oldGrid = grid_major_measure(C.major, C.M);
+                    double oldTriv = 0;
+                    {
+                        double s = 0;
+                        for (int k = 0; k < C.M; k++) {
+                            if (C.major[k]) continue;
+                            double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                            s += ar * ar + ai * ai;
+                        }
+                        s /= (double)C.M;
+                        for (int n = N/2; n <= N; n += 2) {
+                            double Mv = main_term(n);
+                            if (Mv <= 0) continue;
+                            double rel = s / Mv;
+                            if (rel > oldTriv) oldTriv = rel;
+                        }
+                    }
+
+                    /* --- new fixed mask --- */
+                    mask_build_arcs(C.major, C.M, N, (double)P, Q);
+                    double newGrid = grid_major_measure(C.major, C.M);
+                    double newTriv = 0;
+                    {
+                        double s = 0;
+                        for (int k = 0; k < C.M; k++) {
+                            if (C.major[k]) continue;
+                            double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                            s += ar * ar + ai * ai;
+                        }
+                        s /= (double)C.M;
+                        for (int n = N/2; n <= N; n += 2) {
+                            double Mv = main_term(n);
+                            if (Mv <= 0) continue;
+                            double rel = s / Mv;
+                            if (rel > newTriv) newTriv = rel;
+                        }
+                    }
+
+                    nLegal++;
+                    double oldRatio = oldGrid / ex;
+                    double newRatio = newGrid / ex;
+                    if (oldRatio > worstOldRatio) worstOldRatio = oldRatio;
+                    if (oldTriv < bestOldTriv) { bestOldTriv = oldTriv; bON = N; bONQ = Q; bONP = P; }
+                    if (newTriv < bestNewTriv) { bestNewTriv = newTriv; bN = N; bNQ = Q; bNP = P; }
+
+                    printf("%8d %6d %6d %12.6f %12.6f %12.4f %12.6f %12.4f %12.4f\n",
+                           N, Q, P, ex, oldGrid, oldRatio, newGrid, newRatio, oldTriv);
+                    fflush(stdout);
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+        }
+
+        printf("================================================================================\n");
+        printf("legal levels tested                 : %ld\n", nLegal);
+        printf("worst old/ex ratio (over-marking)   : %.4f\n", worstOldRatio);
+        printf("best worst-case triv/M, OLD mask    : %.4f  (N=%g, Q=%d, P=%d)\n",
+               bestOldTriv, bON, bONQ, bONP);
+        printf("best worst-case triv/M, NEW mask    : %.4f  (N=%g, Q=%d, P=%d)\n",
+               bestNewTriv, bN, bNQ, bNP);
+        if (bestOldTriv < 1.0 && bestNewTriv > 1.0)
+            printf("  -> THE BUG IS DECISIVE: the old mask fakes a breakthrough (triv/M < 1)\n"
+                   "     and the fixed mask kills it (triv/M > 1 at EVERY legal level)\n");
+        else
+            printf("  -> no breakthrough either way\n");
         return 0;
     }
 

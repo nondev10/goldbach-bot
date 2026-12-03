@@ -11,7 +11,8 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
         run-minor run-minor-sweep run-minor-conv run-f4 run-cs \
         run-pintz-feas run-pintz-growth run-pintz-detail run-pintz-sweep run-pintz-2d \
-        run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e
+        run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e \
+        run-pintz-worstcase run-pintz-singular run-pintz-resolution run-pintz-bugdemo
 
 all: $(BINS)
 
@@ -141,3 +142,19 @@ run-pintz-trivial: $(BUILD)/pintz
 run-pintz-e2e: $(BUILD)/pintz
 	./$(BUILD)/pintz 9 > results/pintz_endtoend.txt 2>&1
 	@tail -8 results/pintz_endtoend.txt
+
+run-pintz-worstcase: $(BUILD)/pintz
+	./$(BUILD)/pintz 10 > results/pintz_worstcase.txt 2>&1
+	@tail -8 results/pintz_worstcase.txt
+
+run-pintz-singular: $(BUILD)/pintz
+	./$(BUILD)/pintz 11 > results/pintz_singularseries.txt 2>&1
+	@tail -8 results/pintz_singularseries.txt
+
+run-pintz-resolution: $(BUILD)/pintz
+	./$(BUILD)/pintz 12 > results/pintz_resolution.txt 2>&1
+	@tail -12 results/pintz_resolution.txt
+
+run-pintz-bugdemo: $(BUILD)/pintz
+	./$(BUILD)/pintz 13 > results/pintz_bugdemo.txt 2>&1
+	@tail -8 results/pintz_bugdemo.txt

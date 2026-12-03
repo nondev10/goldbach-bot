@@ -329,8 +329,10 @@ mathematical invariants at runtime):
 | experiment | question | answer |
 |---|---|---|
 | two-tier C–S | split the minor arc at $\|S\|=T$: trivial bound on the shallow piece, C–S on the deep one — does it beat the main term? | always $\le$ the one-tier bound (asserted), but only 1.47–1.80× better; **0 of 85** legal levels beat the main term |
-| sharpest elementary bound | $\int_{\mathfrak m}|S|^2$ (triangle inequality, no cancellation at all) | **below** the main term at small $N$ (ratio 0.856) but the fitted slope is **$+0.51$** — it must get *worse* as $N$ grows |
-| end-to-end | how many even $n$ can the circle method actually certify? | using the **measured** minor arc: 100 %; using the **provable** trivial bound: 77.7 % → **5.3 %** as $N$ goes $10^5\to8\times10^5$ |
+| sharpest elementary bound | $\int_{\mathfrak m}\|S\|^2$ (triangle inequality, no cancellation at all) | **0 of 224** legal levels beat the main term (best ratio 1.4197), and the ratio grows monotonically with $N$ (1.420 → 1.910) |
+| worst case over $n$ | …but the main term $M(n)=2C_2\mathfrak S(n)(n-4)$ swings by a factor $\sim3.9$; does the bound beat $M(n)$ for **every** even $n$? | **0 of 518** levels (dense grid, $Q\le3200$, $P\le2048$) work in the worst case (best 3.1202); **0 of 518** work at the hardest $n$ (powers of $2$, where $\mathfrak S=1$; best 2.3813) |
+| end-to-end | how many even $n$ can the circle method actually certify? | using the **measured** minor arc: 100 %; using the **provable** trivial bound: **0.27 %** |
+| bug demo (mode 13) | is the major-arc mask over-marking? | **yes, decisively**: the old mask fakes a breakthrough (triv/M = 0.2087) that the fixed mask kills (3.1202); worst over-marking 28.3× |
 
 **What this says.** The minor arc is *not* the problem: its actual contribution
 is only 1–6 % of the main term, while the C–S **upper bound** is 300–400 %.
@@ -340,13 +342,27 @@ and accurate enough. We wrote down the quantitative margin such a formula
 would have to hit (`docs/THEORY.md` §1.8.4), but **we did not implement it**.
 
 **Negative result, precisely stated:** an elementary minor-arc bound beats the
-main term at **1 of the 224 legal levels** tested, and that single level
-($N=2\times10^5$, $(Q,P)=(600,128)$, ratio $0.8563$) is a **finite-size
-effect**: the fitted slope is $+0.51$, so the ratio *must* cross back above $1$
-as $N$ grows — and it does ($1.2422$ at $4\times10^5$, $1.8222$ at
-$1.6\times10^6$). For the bound to stay below the main term at large $N$, the
-major arc would have to cover $\gtrsim 94\%$ of the circle, which directly
-contradicts legality.
+main term at **0 of the 224 legal levels** tested (best ratio 1.4197 at
+$N=2\times10^5$, $(Q,P)=(600,128)$), and at **0 of the 518 levels** of a dense
+grid when the bound must beat $M(n)$ for **every** even $n$ (best 3.1202) —
+in particular **0 of 518** at the hardest $n$, the powers of $2$, where the
+singular series is 1 (best 2.3813). The ratio also grows monotonically with
+$N$ ($1.420 \to 1.535 \to 1.717 \to 1.910$ at $2\times10^5\to1.6\times10^6$).
+For the bound to stay below the main term at large $N$, the major arc would
+have to cover $\gtrsim 94\%$ of the circle, which directly contradicts
+legality.
+
+> **⚠️ This used to read "1 of 224 levels, ratio 0.8563".** That single level
+> was **manufactured by a bug** — the major-arc mask marked at least three
+> grid points per arc even when the arc was narrower than one grid spacing,
+> which shrank the minor arc and made every minor-arc bound look better than
+> it was. The giveaway is analytic: at a legal level the major-arc measure is
+> a *provable* identity, $\frac{2P}{N}\sum_{q\le Q}\frac{\varphi(q)}{q}$,
+> and the old mask exceeded it by up to **28.3×**. `src/pintz.c` mode 13 keeps
+> the old mask so the bug can be reproduced on demand (`results/pintz_bugdemo.txt`).
+> **Worst lesson of the project: the most dangerous bug is the one that fakes a
+> *good* result.** Numerical self-checks cannot see it — only an independent
+> analytic reference can.
 
 **Two bugs caught by machine, not by eye:**
 
