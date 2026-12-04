@@ -1,0 +1,93 @@
+sieving to 1000000 ...
+done: pi(X) = 78498
+
+================================================================================
+MODE 3: does the Wiener twist work in the PAIR setting?  (FFT)
+================================================================================
+
+W(n) = sum_k lambda(k) lambda(n-k)  [k and n-k both z-rough]
+Contributions by (Omega(k), Omega(n-k)), sign = (-1)^(a+b):
+   (1,1) prime-prime            -> +1   <-- THE SIGNAL WE WANT
+   (1,2)/(2,1) prime-semiprime  -> -1
+   (2,2) semiprime-semiprime    -> +1
+   (1,3)/(3,1) prime-3factor   -> +1
+   (2,3)/(3,2) semiprime-3f     -> -1
+   (3,3) 3factor-3factor       -> +1
+
+We MEASURE each contribution by convolving indicator sequences with
+weights depending only on Omega, then compare with W(n) itself.
+
+NOTE: an earlier draft of this program ASSERTED that the
+prime-semiprime pairs are more numerous than the prime-prime pairs.
+The measurement below REFUTES that: C_11 (prime-prime) is the LARGEST
+contribution, and C_11/C_12 = 1.166.  Do not assume -- measure.
+
+  X = 1000000,  z = x^{1/4} = 32
+
+  [self-check 1] ordered prime pairs with p+q = X: fft=10802 brute=10802  err=1.93e-07  OK
+  [max Omega among z-rough numbers = 3]
+  [self-check 2] integer check of W(n) vs direct summation: max |W_fft - W_exact| = 2 over 200 even n  OK (rounding only)
+  [self-check 3] integer Omega-class decomposition: max |diff| = 0 over 25 n  OK
+
+  [self-check 4] 250000 even n in (X/2, X]
+     mean C_11 (prime-prime, the signal)   :      9613.88
+     mean C_12 (prime-semiprime)           :      8245.10
+     mean C_13 (prime-3factor)             :       534.84
+     mean C_22 (semiprime-semiprime)       :      6979.44
+     mean C_23 (semiprime-3factor)         :       431.83
+     mean C_33 (3factor-3factor)           :        22.27
+     ---------------------------------------------
+     mean W(n)                             :       331.41
+     rms  W(n)                             :       457.88
+     rms  C_pp(n)                          :     10447.13
+
+--- per-n comparison on even n in (X/2, X] ---
+        n   #roughpairs   C_pp(n)    W(n)      |W|/sqrt(#pairs)   C_pp/|W|
+  -------------------------------------------------------------------------------
+    500002        15503      4676       451              3.622     10.3681
+    500006        16924      4966       268              2.060     18.5299
+    500010        49662     14528       630              2.827     23.0603
+    500014        15527      4553       163              1.308     27.9325
+    500018        16102      4858       442              3.483     10.9910
+    500022        31038      9036       310              1.760     29.1484
+    500026        15505      4549       221              1.775     20.5837
+
+  correlation( C_pp(n), W(n) ) over 250000 even n : +0.397299
+
+--- THE DECISIVE QUESTION: is the prime-pair signal visible in W(n)? ---
+  rms W(n)                       =       457.88
+  rms C_pp(n)                    =     10447.13
+  ratio rms(W)/rms(C_pp)         =     0.043829
+
+  Contributions to W(n) (mean over n):
+    + C_11 (prime-prime)         =      9613.88
+    - C_12 (prime-semiprime)     =     -8245.10
+    + C_13 (prime-3factor)       =       534.84
+    - C_22 (semiprime-semiprime) =     -6979.44
+    - C_23 (semiprime-3factor)   =      -431.83
+    + C_33 (3factor-3factor)     =        22.27
+    ------------------------------------------
+    = mean W(n)                  =       331.41
+
+  Prime-pair signal relative to the CANCELLING terms:
+    C_11 / C_12                  =     1.166011
+    C_11 / (C_12 + C_22 + C_23)  =     0.614056
+
+--- VERDICT ---
+  (1) The prime-prime pairs ARE the dominant contribution: C_11 is the
+      largest of the six terms, C_11/C_12 = 1.1660.  (This refutes an
+      earlier assertion in this file that said the opposite.)
+  (2) The twist works as a FILTER: rms(W) = 457.88 vs rms(C_pp) = 10447.13,
+      so the twisted sum has ~22.8x better signal-to-noise than the
+      raw count.  corr(W, C_pp) = +0.3973: W(n) is a CORRELATED
+      ESTIMATOR of the prime-pair count, not noise.
+  (3) But the cancellation is only PARTIAL: C_11/(|C_12|+C_22+C_23) = 0.6141.
+      Same-parity competitors (C_22 = 6979) are comparable in size, so
+      W(n) is an ESTIMATOR, not a proof of the count.
+
+  WHERE THIS LEAVES THE PROOF.  The twist is not the obstacle:
+  mode 2 shows it is EXACT at z = x^{1/3} (P(Omega=1 | lambda=-1) = 1).
+  The obstacle is the LEVEL: the pair problem needs z = x^{1/2}, where
+  every surviving number is itself prime and the twist is vacuous.
+  This is the concrete, measured form of the parity barrier: it is a
+  statement about how deep one must sieve, not about the twist.

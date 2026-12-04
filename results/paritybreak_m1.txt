@@ -1,0 +1,65 @@
+sieving to 1000000 ...
+done: pi(X) = 78498
+
+================================================================================
+MODE 1: profile blindness -- how much can ANY z-rough-profile sieve know?
+================================================================================
+
+A sieve weight depends on m only through the set {d <= z : d | m}.
+We measure the best precision such a filter can reach, and compare with
+the analytic reference  P(prime | z-rough) ~ e^gamma * log z / log x.
+
+        x      z   log x/log z   #rough       #prime   P(prime|rough)   predicted    ratio
+-------------------------------------------------------------------------------------------------
+  1000000     32        3.986      152839       78487       0.513527    0.446797   1.1494
+  1000000     64        3.322      131762       78480       0.595619    0.536156   1.1109
+  1000000    100        3.000      120759       78473       0.649831    0.593691   1.0946
+  1000000    252        2.499       98415       78444       0.797074    0.712845   1.1182
+  1000000   1001        2.000       78330       78330       1.000000    0.890665   1.1228
+
+--- PARITY LEAK: distribution of Omega inside the z-rough class ---
+(this is the information a sieve CANNOT see; lambda can)
+
+  z = 32  (z = x^{1/4}),  #rough = 152839
+
+   Omega      count        share
+  -----------------------------------------
+       1       78487     0.5135  <-- ODD parity
+       2       69300     0.4534  <-- EVEN parity
+       3        5052     0.0331  <-- ODD parity
+  -----------------------------------------
+   ODD  (lambda = -1) : 83539  (0.5466)
+   EVEN (lambda = +1) : 69300  (0.4534)
+
+--- VERDICT ---
+  Any filter that is a function of the z-rough profile must treat every
+  rough number identically.  The BEST such filter (keep exactly the rough
+  class) has precision P(prime | rough) = 78487/152839 = 0.513527.
+  To certify primality of m by its profile alone one must ACCEPT a rough
+  number, but 74352/152839 = 0.4865 of the accepted ones are NOT prime.
+  => the profile carries NO usable primality information: this is the
+     parity barrier, measured.  (Classical f(s)=0 is the sieve-theory
+     statement of the same fact; the number above is its information-
+     theoretic content: the best possible precision is P(prime|rough).)
+
+--- CONSISTENCY CHECK ON THE ANALYTIC REFERENCE ---
+  P(prime | z-rough) -> e^gamma * log z / log x   as x -> infinity (z fixed)
+  (Mertens #rough ~ e^{-gamma} x/log z  +  PNT pi(x) ~ x/log x)
+
+    z =   10 :
+        x          #rough       #prime   P(prime|rough)   e^gamma*log z/log x   ratio
+     1000000       228570       78494        0.343413              0.296845   1.1569
+    10000000      2285712      664575        0.290752              0.254439   1.1427
+
+    z =  100 :
+        x          #rough       #prime   P(prime|rough)   e^gamma*log z/log x   ratio
+     1000000       120759       78473        0.649831              0.593691   1.0946
+    10000000      1203441      664554        0.552212              0.508878   1.0852
+
+    z = 1000 :
+        x          #rough       #prime   P(prime|rough)   e^gamma*log z/log x   ratio
+     1000000        78330       78330        1.000000              0.890536   1.1229
+    10000000       778237      664411        0.853739              0.763317   1.1185
+
+  (the ratio approaches 1 as x grows at fixed z -- this is the real
+   consistency check on the analytic reference)

@@ -1,0 +1,64 @@
+sieving to 1000000 ...
+done: pi(X) = 78498
+
+================================================================================
+MODE 2: can the Liouville twist supply the missing parity information?
+================================================================================
+
+Wiener's trick: lambda(n) = (-1)^Omega(n) reads the parity of Omega.
+A sieve weight cannot; lambda can.  Does it actually HELP?
+
+        x      z   log x/log z  P(pr|rough)  P(pr|rough,l=-1)  P(pr|rough,l=+1)  gain(-1)
+-----------------------------------------------------------------------------------------------------
+  1000000     32        3.986      0.513527             0.939525           0.000000     1.8296
+  1000000    100        3.000      0.649831             1.000000           0.000000     1.5389
+  1000000    252        2.499      0.797074             1.000000           0.000000     1.2546
+  1000000   1001        2.000      1.000000             1.000000               -nan     1.0000
+
+--- what a pair sieve would achieve ---
+(the Goldbach problem needs BOTH k and n-k to be prime)
+
+  z =     32 (log x/log z = 3.986):
+    untwisted pair filter : P^2 = 0.263710
+    lambda=-1 pair filter : P^2 = 1.000000   (gain 3.7920x)
+    to CERTIFY a prime pair we need precision 1, not 1.0000
+
+  z =    100 (log x/log z = 3.000):
+    untwisted pair filter : P^2 = 0.422281
+    lambda=-1 pair filter : P^2 = 1.000000   (gain 2.3681x)
+    to CERTIFY a prime pair we need precision 1, not 1.0000
+
+  z =    252 (log x/log z = 2.499):
+    untwisted pair filter : P^2 = 0.635326
+    lambda=-1 pair filter : P^2 = 1.000000   (gain 1.5740x)
+    to CERTIFY a prime pair we need precision 1, not 1.0000
+
+  z =   1001 (log x/log z = 2.000):
+    untwisted pair filter : P^2 = 1.000000
+    lambda=-1 pair filter : P^2 = 1.000000   (gain 1.0000x)
+    to CERTIFY a prime pair we need precision 1, not 1.0000
+
+--- analytic reference / cross-check ---
+  Among z-rough numbers with z = x^{1/4}, Omega <= 3 always (4 factors > x^{1/4}
+  would exceed x).  Hence lambda = -1 <=> Omega in {1,3} and lambda = +1 <=>
+  Omega = 2.  So the twist is EXACTLY the {prime or 3-factor} vs {2-factor}
+  split, and its precision is forced by how many x^{1/4}-rough 3-factor
+  numbers exist.  We measure that count rather than assume it.
+
+  z = x^{1/4} = 32:  #Omega=1 : 78487   #Omega=2 : 69300   #Omega=3 : 5052
+  P(Omega=1 | lambda=-1) = 0.939525   (this is the twisted precision)
+  P(Omega=1 | lambda=+1) = 0.000000   (must be 0 by definition)
+
+  --- but look at z = x^{1/3} ---
+  If z = x^{1/3}, every z-rough number has Omega <= 2 (three factors
+  > x^{1/3} would exceed x), so lambda = -1 <=> Omega = 1 <=> PRIME,
+  EXACTLY.  The twist is then a perfect primality test.  Measured:
+    z = x^{1/3} = 100 :  #Omega=1 : 78473  (of which prime: 78473)   #Omega=2 : 42286
+    P(Omega=1 | lambda=-1) = 1.000000
+    => at this level the Liouville twist is EXACTLY a primality indicator.
+
+  VERDICT: the twist is not merely 'better'; at level z = x^{1/3} it is
+  EXACT.  So the classical statement 'the parity barrier is why sieves
+  cannot prove Goldbach' needs sharpening: the twist is not the problem.
+  The problem is that the LEVEL at which the twist becomes exact
+  (z = x^{1/3}) is far too coarse for the pair problem -- see mode 3.

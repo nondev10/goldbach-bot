@@ -6,13 +6,14 @@ SRC     := src
 
 BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         $(BUILD)/minorarc2 $(BUILD)/minortrue $(BUILD)/minorarc $(BUILD)/minorgrid \
-        $(BUILD)/fourthmoment $(BUILD)/pintz
+        $(BUILD)/fourthmoment $(BUILD)/pintz $(BUILD)/paritybreak
 
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
         run-minor run-minor-sweep run-minor-conv run-f4 run-cs \
         run-pintz-feas run-pintz-growth run-pintz-detail run-pintz-sweep run-pintz-2d \
         run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e \
-        run-pintz-worstcase run-pintz-singular run-pintz-resolution run-pintz-bugdemo
+        run-pintz-worstcase run-pintz-singular run-pintz-resolution run-pintz-bugdemo \
+        run-paritybreak run-paritybreak-m1 run-paritybreak-m2 run-paritybreak-m3
 
 all: $(BINS)
 
@@ -23,6 +24,9 @@ $(BUILD)/goldbach: $(SRC)/goldbach.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/parity: $(SRC)/parity.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/paritybreak: $(SRC)/paritybreak.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/segmented: $(SRC)/segmented.c | $(BUILD)
@@ -158,3 +162,22 @@ run-pintz-resolution: $(BUILD)/pintz
 run-pintz-bugdemo: $(BUILD)/pintz
 	./$(BUILD)/pintz 13 > results/pintz_bugdemo.txt 2>&1
 	@tail -8 results/pintz_bugdemo.txt
+
+# --- parity barrier (bypassing it) -------------------------------------
+run-paritybreak: $(BUILD)/paritybreak
+	./$(BUILD)/paritybreak 1 1000000 > results/paritybreak_m1.txt 2>&1
+	./$(BUILD)/paritybreak 2 1000000 > results/paritybreak_m2.txt 2>&1
+	./$(BUILD)/paritybreak 3 1000000 > results/paritybreak_m3.txt 2>&1
+	@tail -8 results/paritybreak_m3.txt
+
+run-paritybreak-m1: $(BUILD)/paritybreak
+	./$(BUILD)/paritybreak 1 1000000 > results/paritybreak_m1.txt 2>&1
+	@tail -12 results/paritybreak_m1.txt
+
+run-paritybreak-m2: $(BUILD)/paritybreak
+	./$(BUILD)/paritybreak 2 1000000 > results/paritybreak_m2.txt 2>&1
+	@tail -12 results/paritybreak_m2.txt
+
+run-paritybreak-m3: $(BUILD)/paritybreak
+	./$(BUILD)/paritybreak 3 1000000 > results/paritybreak_m3.txt 2>&1
+	@tail -12 results/paritybreak_m3.txt
