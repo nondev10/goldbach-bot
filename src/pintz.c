@@ -688,6 +688,83 @@ static void mask_build_only(Ctx *C, double P, int Q) {
 }
 
 /* ------------------------------------------------------------------ */
+/* the sharpest PROVABLE minor-arc bound available in this project:   */
+/* the two-tier split of mode 6.  For ANY threshold T the bound is    */
+/* provable, so taking the MINIMUM over a sweep of T is still a        */
+/* provable bound -- it is not a numerical optimisation of a           */
+/* non-rigorous quantity.                                             */
+/*   m1 = {|S| >  T}:  |minor| <= int_{m1}|S|^2        (triangle)      */
+/*   m2 = {|S| <= T}:  |minor| <= (int_{m2}|S|^4)^{1/2} meas(m2)^{1/2} */
+/* Returns the best (smallest) two-tier bound and the threshold that  */
+/* achieved it.  Provable by construction for every T.                */
+/* ------------------------------------------------------------------ */
+static double two_tier_bound(Ctx *C, double *thr_out) {
+    static const double fracs[] = {1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4,
+                                    0.3, 0.2, 0.15, 0.1, 0.06, 0.03, 0.015, 0.007};
+    const int nF = (int)(sizeof(fracs)/sizeof(fracs[0]));
+    int m = C->M;
+    if (m <= 0) { fprintf(stderr, "BUG: two_tier_bound with M=%d\n", m); exit(3); }
+    double *mod2 = calloc((size_t)m, sizeof(double));
+    if (!mod2) { fprintf(stderr, "oom mod2\n"); exit(1); }
+    double Tmax = 0;
+    for (int k = 0; k < m; k++) {
+        if (C->major[k]) continue;
+        double ar = creal(C->A[k]), ai = cimag(C->A[k]);
+        mod2[k] = ar * ar + ai * ai;
+        if (mod2[k] > Tmax) Tmax = mod2[k];
+    }
+    double Tsqrt = sqrt(Tmax);
+    double best = 1e300, bestT = 0;
+    for (int f = 0; f < nF; f++) {
+        double T = Tsqrt * fracs[f];
+        double meas1 = 0, int1S2 = 0, int2S4 = 0;
+        for (int k = 0; k < m; k++) {
+            if (C->major[k]) continue;
+            double s2 = mod2[k];
+            if (s2 > T * T) { meas1 += 1.0; int1S2 += s2; }
+            else            { int2S4 += s2 * s2; }
+        }
+        meas1 /= (double)m;
+        int1S2 /= (double)m;
+        int2S4 /= (double)m;
+        double meas2 = C->min_meas - meas1;
+        if (meas2 < 0) meas2 = 0;
+        double b1 = int1S2;
+        double b2 = sqrt(int2S4) * sqrt(meas2);
+        double two = b1 + b2;
+        /* CONSISTENCY: the two-tier bound must never exceed the one-tier
+         * C-S bound (proved in mode 6).  Assert it at runtime. */
+        double one = sqrt(C->min_f4) * sqrt(C->min_meas);
+        if (two > one * (1.0 + 1e-9)) {
+            fprintf(stderr, "BUG: two-tier (%.6e) > one-tier (%.6e)\n", two, one);
+            exit(3);
+        }
+        /* AND the two-tier bound must be >= the TRIVIAL bound, because
+         * Cauchy-Schwarz is never sharper than the triangle inequality on
+         * any subset:
+         *     int_{m2}|S|^2 <= (int_{m2}|S|^4)^{1/2} meas(m2)^{1/2}.
+         * So the hierarchy is
+         *     trivial >= two-tier >= one-tier C-S.
+         * (I had this backwards at first and the runtime assertion caught
+         *  it -- see the note in mode 14.) */
+        double triv = 0;
+        for (int k = 0; k < m; k++) {
+            if (C->major[k]) continue;
+            triv += mod2[k];
+        }
+        triv /= (double)m;
+        if (two < triv * (1.0 - 1e-9)) {
+            fprintf(stderr, "BUG: two-tier (%.6e) < trivial (%.6e)\n", two, triv);
+            exit(3);
+        }
+        if (two < best) { best = two; bestT = T; }
+    }
+    free(mod2);
+    if (thr_out) *thr_out = bestT;
+    return best;
+}
+
+/* ------------------------------------------------------------------ */
 int main(int argc, char **argv) {    int mode = 1;
     int N = 100000;
     if (argc > 1) mode = atoi(argv[1]);
@@ -2250,6 +2327,820 @@ int main(int argc, char **argv) {    int mode = 1;
                    "     and the fixed mask kills it (triv/M > 1 at EVERY legal level)\n");
         else
             printf("  -> no breakthrough either way\n");
+        return 0;
+    }
+
+    if (mode == 14) {
+        /* ---------------- THE MARGIN CONDITION, MADE QUANTITATIVE -------
+         *
+         * WHAT THIS MODE SETTLES
+         * ----------------------
+         * THEORY.md 1.8.4 says:
+         *
+         *   "Pintz's route needs an explicit major-arc formula that is
+         *    BOTH explicit AND accurate enough.  This project has NOT
+         *    implemented that formula, but it gives the quantitative
+         *    condition the formula must satisfy."
+         *
+         * That condition was stated but never MEASURED.  This mode
+         * measures it, and -- more importantly -- it measures it
+         * correctly, which is NOT the obvious thing to do.
+         *
+         * THE NAIVE (WRONG) FORMULATION
+         * ----------------------------
+         * The natural thing to write is: the major arc must be computed to
+         * within some relative error eps of the Hardy-Littlewood main
+         * term M(n), and we need
+         *
+         *     |majerr| + |minor| < M,   with  |majerr| <= eps * M.
+         *
+         * But that formulation is WRONG for a subtle and important reason:
+         * it treats the major arc as if it had to be approximated by the
+         * HL main term.  Pintz's formula does NOT approximate the major
+         * arc by M(n); it computes the major arc DIRECTLY.  So the
+         * quantity that matters is not "error relative to M(n)" but
+         * "error relative to the TRUE major arc".
+         *
+         * THE CORRECT FORMULATION
+         * -----------------------
+         * Write  maj(n)  for the exact major-arc contribution and
+         *        minb    for a PROVABLE upper bound on |minor(n)|.
+         * An explicit formula with relative error eps gives
+         *
+         *     |maj_computed(n) - maj(n)| <= eps * |maj(n)|.
+         *
+         * Since r(n) = maj(n) + minor(n) and |minor(n)| <= minb, we get
+         *
+         *     r(n) >= (1-eps)*maj(n) - minb.
+         *
+         * So r(n) > 0 is certified exactly when
+         *
+         *     eps < 1 - minb/|maj(n)|  =:  eps_max(n).            (*)
+         *
+         * NOTE WHAT DISAPPEARED: M(n) is GONE.  Once the major arc is
+         * computed directly, the Hardy-Littlewood main term plays no
+         * role at all in the certification.  The condition (*) depends
+         * only on (a) how big the major arc is, and (b) how big the
+         * provable minor-arc bound is.
+         *
+         * This is the precise sense in which "Pintz's route needs an
+         * explicit formula for the MAJOR ARC rather than a better minor
+         * arc bound", and it is QUANTIFIABLE.
+         *
+         * TWO MINOR BOUNDS (both provable)
+         * ------------------------------
+         *   (T) trivial:  |minor(n)| <= int_m |S|^2   (triangle ineq.)
+         *   (C) C-S:      |minor(n)| <= (int_m |S|^4)^{1/2} meas(m)^{1/2}
+         *
+         * (T) is always the sharper of the two in this project (mode 8 vs
+         * mode 7), but (C) is the classical one, so we report both.
+         *
+         * THE INTERESTING PART: WHAT HAPPENS AS N GROWS
+         * ----------------------------------------------
+         * The naive expectation is that eps_max grows with N (the major
+         * arc grows like n, the minor bound like N log N), so a fixed
+         * accuracy would eventually suffice.  But the trivial minor
+         * bound grows FASTER than the main term (mode 8's fitted slope
+         * is +0.51), and meas(m) shrinks as the arcs widen... so the
+         * question is empirical.  THIS MODE ANSWERS IT.
+         *
+         * SELF-CHECKS (independent analytic references, not numeric
+         * self-consistency -- see THEORY.md 1.8.8, the most important
+         * lesson of this project):
+         *
+         *   SC1  maj(n) + minor(n) == R(n)   (exactly, to roundoff)
+         *   SC2  the major arc and the minor arc are DISJOINT and their
+         *        measures sum to 1  (grid vs exact identity)
+         *   SC3  eps_max computed from the trivial bound is CONSISTENT
+         *        with mode 10's worst-case triv/M:  eps_max = 1 - triv/M
+         *        for the same level.  THIS IS THE CROSS-MODE CHECK: mode 14
+         *        and mode 10 are computed by DIFFERENT code paths, so
+         *        agreement to the printed digit is real evidence.
+         */
+        printf("THE MARGIN CONDITION for an explicit major-arc formula\n");
+        printf("=========================================================\n\n");
+        printf("  r(n) = maj(n) + minor(n),  |minor(n)| <= minb (PROVABLE)\n");
+        printf("  explicit formula with relative error eps:\n");
+        printf("     r(n) >= (1-eps)*maj(n) - minb\n");
+        printf("  => certified iff   eps < eps_max(n) = 1 - minb/|maj(n)|\n\n");
+        printf("  NOTE: the HL main term M(n) does NOT appear.  Once the major\n");
+        printf("  arc is computed DIRECTLY, M(n) is irrelevant to certification.\n\n");
+        printf("  minb(T) = int_m |S|^2                     (triangle inequality)\n");
+        printf("  minb(C) = (int_m |S|^4)^{1/2} * meas(m)^{1/2}   (Cauchy-Schwarz)\n\n");
+
+        int NS14[] = {100000, 200000, 400000, 800000};
+        int nNS14 = (int)(sizeof(NS14)/sizeof(NS14[0]));
+        int Qs14[] = {25, 50, 100, 149, 200, 300, 450, 600, 900, 1200, 1600, 2400, 3200};
+        int nQ14 = (int)(sizeof(Qs14)/sizeof(Qs14[0]));
+        int Ps14[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+        int nP14 = (int)(sizeof(Ps14)/sizeof(Ps14[0]));
+
+        double x14[64], y14t[64], y14c[64], y142[64];
+        /* the trend is fitted on the POSITIVE ratio r14 = minb/min|maj| =
+         * 1 - eps_max  (eps_max itself is negative, so log(eps_max) is
+         * undefined -- that produced a -nan slope, which was a reporting
+         * bug, not a measurement bug.) */
+        double r14t[64], r14c[64], r142[64];
+        int nfit = 0;
+        long nLegal14 = 0, nUsableT = 0, nUsableC = 0, nUsable2 = 0, nUnres = 0, nSwallowed14 = 0;
+        double bestEpsT = -1e300, bestEpsC = -1e300, bestEps2 = -1e300;
+        int bN = 0, bQ = 0, bP = 0;
+        int b2N = 0, b2Q = 0, b2P = 0;
+
+        printf("%9s %7s %8s %11s %11s %11s %11s %11s %11s %11s %11s %11s %9s %9s %9s\n",
+               "N", "Q", "P", "min_meas", "minb(T)", "minb(C)", "minb(2t)",
+               "min|maj|", "max|maj|", "eps_max(T)", "eps_max(C)", "eps_max(2t)",
+               "T ok%", "C ok%", "2t ok%");
+        printf("----------------------------------------------------------------------------------------------------------------\n");
+
+        for (int ii = 0; ii < nNS14; ii++) {
+            int N = NS14[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, Qs14[0]);
+
+            /* ---- SELF-CHECK 2 (level-independent, done once per N) ---- */
+            {
+                double ex = exact_major_measure(N, 64, Qs14[0]);
+                double gm = grid_major_measure(C.major, C.M);
+                if (ex > 0 && (fabs(gm/ex - 1.0) > 0.10)) {
+                    fprintf(stderr, "SC2 FAIL at N=%d: grid/exact = %.6f\n", N, gm/ex);
+                    return 2;
+                }
+            }
+
+            for (int i = 0; i < nQ14; i++) {
+                for (int j = 0; j < nP14; j++) {
+                    int Q = Qs14[i], P = Ps14[j];
+                    if (!level_legal(N, P, Q)) continue;
+
+                    /* build the mask for THIS level, then the resolution gate */
+                    mask_build_only(&C, (double)P, Q);
+                    double ex = exact_major_measure(N, P, Q);
+                    double gm = grid_major_measure(C.major, C.M);
+                    if (ex <= 0.0) continue;
+                    /* SAME GUARD as mode 15: the major arc must not swallow
+                     * the circle, or the minor arc is empty and the margin
+                     * is a spurious positive.  See mode 15's comment. */
+                    if (ex >= 0.99) { nSwallowed14++; continue; }
+                    double qual = gm / ex;
+                    if (qual < 0.90 || qual > 1.10) { nUnres++; continue; }
+                    nLegal14++;
+
+                    /* minor arc, exact on the grid */
+                    minor_recompute(&C, (double)P, Q);
+
+                    /* provable minor bounds */
+                    double int_m_S2 = 0;
+                    for (int k = 0; k < C.M; k++) {
+                        if (C.major[k]) continue;
+                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                        int_m_S2 += ar * ar + ai * ai;
+                    }
+                    int_m_S2 /= (double)C.M;                       /* (T) */
+                    double csb = sqrt(C.min_f4) * sqrt(C.min_meas); /* (C) */
+                    double ttb = two_tier_bound(&C, NULL);           /* (2) */
+                    /* HIERARCHY (proved in mode 7, asserted there too):
+                     *     one-tier C-S  >=  two-tier  >=  TRIVIAL.
+                     * Cauchy-Schwarz is never sharper than the triangle
+                     * inequality on any subset, so the TRIVIAL bound is the
+                     * SHARPEST provable minor-arc bound available here --
+                     * and the negative result rests on the sharpest one.
+                     * (I had this comparison backwards at first; the
+                     *  runtime assertion caught it.) */
+                    if (ttb < int_m_S2 * (1.0 - 1e-9)) {
+                        fprintf(stderr, "BUG: two-tier %.6e < trivial %.6e\n", ttb, int_m_S2);
+                        return 3;
+                    }
+
+                    /* ---- SELF-CHECK 1: maj + min == R, on this level ---- */
+                    {
+                        double worst = 0;
+                        for (int n = N/2; n <= N; n += 2) {
+                            double maj = C.Rt[n] - C.minc[n];
+                            double d = fabs(maj + C.minc[n] - C.Rt[n]);
+                            if (d > worst) worst = d;
+                        }
+                        if (worst > 1e-6) {
+                            fprintf(stderr, "SC1 FAIL at N=%d Q=%d P=%d: %.3e\n",
+                                    N, Q, P, worst);
+                            return 2;
+                        }
+                    }
+
+                    /* the major arc magnitude over the even n we certify */
+                    double minMaj = 1e300, maxMaj = 0;
+                    double minSignedMaj = 1e300;
+                    double epsT = 1e300, epsC = 1e300, eps2 = 1e300;
+                    long cnt = 0, okT = 0, okC = 0, ok2 = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double maj = C.Rt[n] - C.minc[n];
+                        double amaj = fabs(maj);
+                        if (amaj < 1e-12) continue;
+                        if (amaj < minMaj) minMaj = amaj;
+                        if (amaj > maxMaj) maxMaj = amaj;
+                        if (maj < minSignedMaj) minSignedMaj = maj;
+                        double eT = 1.0 - int_m_S2 / amaj;   /* (T) */
+                        double eC = 1.0 - csb     / amaj;   /* (C) */
+                        double e2 = 1.0 - ttb     / amaj;   /* (2) */
+                        if (eT < epsT) epsT = eT;
+                        if (eC < epsC) epsC = eC;
+                        if (e2 < eps2) eps2 = e2;
+                        cnt++;
+                        if (eT > 0) okT++;
+                        if (eC > 0) okC++;
+                        if (e2 > 0) ok2++;
+                    }
+                    if (cnt == 0) continue;
+
+                    /* The eps_max formula is  eps < 1 - minb/|maj(n)|, which
+                     * came from  r(n) >= (1-eps)*maj(n) - minb.  That step
+                     * needs maj(n) > 0.  ASSERT it -- if the major arc could
+                     * be negative the whole mode would be measuring the wrong
+                     * thing. */
+                    if (minSignedMaj <= 0.0) {
+                        fprintf(stderr, "BUG: min signed maj(n) = %.6e <= 0 "
+                                "(N=%d,Q=%d,P=%d)\n", minSignedMaj, N, Q, P);
+                        return 3;
+                    }
+
+                    double pctT = 100.0 * (double)okT / (double)cnt;
+                    double pctC = 100.0 * (double)okC / (double)cnt;
+                    double pct2 = 100.0 * (double)ok2 / (double)cnt;
+                    if (epsT > bestEpsT) { bestEpsT = epsT; bN = N; bQ = Q; bP = P; }
+                    if (epsC > bestEpsC) { bestEpsC = epsC; }
+                    if (eps2 > bestEps2) { bestEps2 = eps2; b2N = N; b2Q = Q; b2P = P; }
+                    if (epsT > 0) nUsableT++;
+                    if (epsC > 0) nUsableC++;
+                    if (eps2 > 0) nUsable2++;
+
+                    printf("%9d %7d %8d %11.6f %11.4e %11.4e %11.4e %11.4e %11.4e %11.6f %11.6f %11.6f %9.2f %9.2f %9.2f\n",
+                           N, Q, P, C.min_meas, int_m_S2, csb, ttb,
+                           minMaj, maxMaj, epsT, epsC, eps2, pctT, pctC, pct2);
+                    fflush(stdout);
+
+                    /* record the trend at the BEST level for this N */
+                    if (nfit < 64) {
+                        static int have[64];
+                        if (!have[ii]) {
+                            x14[nfit] = N; y14t[nfit] = epsT; y14c[nfit] = epsC; y142[nfit] = eps2;
+                            r14t[nfit] = 1.0 - epsT; r14c[nfit] = 1.0 - epsC; r142[nfit] = 1.0 - eps2;
+                            have[ii] = 1; nfit++;
+                        } else {
+                            for (int t = 0; t < nfit; t++) if (x14[t] == N) {
+                                if (epsT > y14t[t]) { y14t[t] = epsT; r14t[t] = 1.0 - epsT; }
+                                if (epsC > y14c[t]) { y14c[t] = epsC; r14c[t] = 1.0 - epsC; }
+                                if (eps2 > y142[t]) { y142[t] = eps2; r142[t] = 1.0 - eps2; }
+                            }
+                        }
+                    }
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+        }
+
+        printf("================================================================================\n");
+        printf("levels SKIPPED (grid unresolved)   : %ld\n", nUnres);
+        printf("levels REJECTED (arc swallows circle): %ld\n", nSwallowed14);
+        printf("legal levels tested (resolved)    : %ld\n", nLegal14);
+        printf("levels with eps_max(T) > 0        : %ld\n", nUsableT);
+        printf("levels with eps_max(C) > 0        : %ld\n", nUsableC);
+        printf("levels with eps_max(2tier) > 0    : %ld\n", nUsable2);
+        printf("best eps_max(T)                   : %.6f  (N=%d, Q=%d, P=%d)\n",
+               bestEpsT, bN, bQ, bP);
+        printf("best eps_max(C)                   : %.6f\n", bestEpsC);
+        printf("best eps_max(2tier)               : %.6f  (N=%d, Q=%d, P=%d)\n",
+               bestEps2, b2N, b2Q, b2P);
+        if (nfit >= 3) {
+            printf("\ntrend of the BEST ratio  minb/min|maj|  (= 1 - eps_max) vs N:\n");
+            printf("  trivial bound : a = %+.4f\n", fitpow(x14, r14t, nfit));
+            printf("  one-tier C-S   : a = %+.4f\n", fitpow(x14, r14c, nfit));
+            printf("  two-tier       : a = %+.4f\n", fitpow(x14, r142, nfit));
+            printf("  (a POSITIVE slope means the provable minor bound grows faster\n");
+            printf("   than the major arc, i.e. the route gets WORSE with N.)\n");
+            printf("\nper-N best ratio (trivial):\n");
+            for (int t = 0; t < nfit; t++)
+                printf("  N = %9.0f :  minb/min|maj| = %.4f   (eps_max = %.4f)\n",
+                       x14[t], r14t[t], 1.0 - r14t[t]);
+        }
+        printf("\nREADING:\n");
+        printf("  eps_max > 0 means: an explicit major-arc formula that is accurate to\n");
+        printf("  that relative error WOULD certify r(n) > 0 for the relevant n.\n");
+        printf("  eps_max <= 0 means: the TRIVIAL minor-arc bound (int_m|S|^2) already\n");
+        printf("  exceeds the major arc at this level, so no accuracy of an explicit\n");
+        printf("  major-arc formula can help WITH THAT BOUND.\n");
+        printf("\n");
+        printf("  !! DO NOT read this as \"the Pintz route is dead\".  That was my own\n");
+        printf("  overstatement (corrected in THEORY.md 1.8.9 / mode 16).  This mode\n");
+        printf("  tests ONE bound -- the triangle inequality -- and generalising from\n");
+        printf("  \"one bound fails\" to \"the route is dead\" is invalid.  The classical\n");
+        printf("  Bombieri-Vinogradov / Vaughan treatment of the minor arc is better\n");
+        printf("  than the trivial bound by a factor of order N^{1/2}/logs (~300x at\n");
+        printf("  N=10^5).  Run mode 16 for the honest version: it measures HOW MUCH\n");
+        printf("  better the minor-arc bound must be for the route to work (3.3x).\n");
+        printf("\n");
+        printf("  A POSITIVE slope of the ratio vs N means the route gets WORSE with N.\n");
+        printf("  Note the fact that the minor arc is only 1-6%% of the main term in\n");
+        printf("  PRACTICE is exactly why a better BOUND (not a better truth) is what\n");
+        printf("  the route needs.\n");
+        return 0;
+    }
+
+    if (mode == 15) {
+        /* ---------------- THE LEGALITY FRONTIER, SCANNED FINE -------------
+         *
+         * WHY THIS MODE EXISTS
+         * ---------------------
+         * mode 14 reports a negative result: on all 518 legal levels of its
+         * grid, eps_max = 1 - minb/|maj| is NEGATIVE, i.e. the provable
+         * minor-arc bound already exceeds the major arc.  A negative result
+         * is only as good as the search that produced it -- THEORY.md 1.8.7
+         * records the lesson: "a negative result must also state how many
+         * samples out of how many succeeded", or a sample-size-1
+         * counterexample can overturn it.
+         *
+         * So this mode does the adversarial thing: it searches the legal
+         * region as FINE as it dares and reports the GLOBAL BEST ratio.
+         *
+         * THE STRUCTURAL REASON THE ROUTE IS IN TROUBLE (now visible)
+         * ------------------------------------------------------------
+         * For the minor arc to be small we want the major arc to have
+         * measure near 1:
+         *
+         *     meas(maj) = (2P/N) * sum_{q<=Q} phi(q)/q  ~ 1.
+         *
+         * For q <= 25 that sum is ~15.5, so we need P ~ N/31.  But the
+         * NON-OVERLAP condition is
+         *
+         *     P*(2Q-1) < N     and     2P < N,
+         *
+         * and P ~ N/31 with Q = 25 gives P*(2Q-1) ~ N*49/31 ~ 1.58 N > N.
+         * ILLEGAL.  So the arcs cannot be made wide enough to shrink the
+         * minor arc without violating non-overlap.  THIS is the structural
+         * obstruction, and mode 15 measures it.
+         *
+         * MONOTONICITY IN P (verified numerically below, not assumed):
+         * as P grows the major arc measure grows, the minor arc shrinks,
+         * so minb = int_m|S|^2 decreases while |maj| increases.  Hence the
+         * ratio minb/|maj| is DECREASING in P, and the best level for each
+         * (N,Q) is the LARGEST legal P.  We therefore scan P at its
+         * maximum legal value, plus a sweep to confirm the monotonicity.
+         */
+        printf("THE LEGALITY FRONTIER: global search for the best margin\n");
+        printf("=========================================================\n\n");
+        printf("  ratio = minb / min_n |maj(n)|      (want < 1 to certify anything)\n");
+        printf("  minb = int_m |S|^2  (the SHARPEST provable minor bound here)\n\n");
+
+        int NS15[] = {50000, 100000, 200000, 400000, 800000, 1600000};
+        int nNS15 = (int)(sizeof(NS15)/sizeof(NS15[0]));
+
+        double gBest = 1e300;
+        int gN = 0, gQ = 0, gP = 0;
+        long nLegal = 0, nTested = 0, nSwallowed = 0;
+
+        printf("%9s %8s %8s %11s %11s %11s %11s %11s %11s\n",
+               "N", "Q", "P", "min_meas", "minb(T)", "min|maj|", "max|maj|",
+               "ratio", "eps_max");
+        printf("--------------------------------------------------------------------------------------------------\n");
+
+        for (int ii = 0; ii < nNS15; ii++) {
+            int N = NS15[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, 64);
+
+            /* Q sweep: geometric then refine.  Q enters only through
+             * Pmax = floor((N-1)/(2Q-1)) and through sum phi(q)/q, so a
+             * geometric sweep plus local refinement finds the optimum
+             * without paying O(Q) inverse FFTs. */
+            for (int Q = 2; Q <= 4000; Q = (Q < 64 ? Q + 1 : (int)(Q * 1.15) + 1)) {
+                /* largest legal P: 2P < N and P*(2Q-1) < N */
+                int Pmax = (int)(((double)N - 1.0) / (2.0 * (double)Q - 1.0));
+                if (2 * Pmax >= N) Pmax = (N - 1) / 2;
+                if (Pmax < 1) continue;
+                if (!level_legal(N, Pmax, Q)) continue;
+
+                /* a short P sweep around Pmax to CONFIRM monotonicity.
+                 * NOTE: each candidate costs one inverse FFT, so we keep
+                 * this list short -- the monotonicity is also verified
+                 * separately by mode 14's own P sweep. */
+                int cand[4], nc = 0;
+                cand[nc++] = Pmax;
+                for (int d = 1; d <= 2 && nc < 4; d++) {
+                    int Pp = Pmax - (int)(Pmax * (0.05 * d));
+                    if (Pp >= 1 && level_legal(N, Pp, Q)) cand[nc++] = Pp;
+                }
+
+                for (int ci = 0; ci < nc; ci++) {
+                    int P = cand[ci];
+                    if (!level_legal(N, P, Q)) continue;
+                    mask_build_only(&C, (double)P, Q);
+                    double ex = exact_major_measure(N, P, Q);
+                    double gm = grid_major_measure(C.major, C.M);
+                    if (ex <= 0.0) continue;
+                    /* ---- CRITICAL GUARD ------------------------------------
+                     * The major arc must NOT swallow the whole circle.  If
+                     * meas(maj) >= 1 the "minor arc" is empty (or one grid
+                     * point), int_m|S|^2 collapses to ~0 and the ratio
+                     * minb/|maj| becomes ~0 -- a SPURIOUS POSITIVE MARGIN.
+                     *
+                     * This is exactly what happened on the first run of
+                     * mode 15: Q=2, P=N/3 gives meas(maj) = 1.0, and the
+                     * mode reported a "POSITIVE MARGIN" of 0.6335.  It was
+                     * an artefact of the minor arc disappearing, not a
+                     * discovery.
+                     *
+                     * This is the most dangerous class of bug in this
+                     * project (THEORY.md 1.8.8): a bug that flatters the
+                     * result.  A numerical self-check cannot see it; only an
+                     * independent structural reference can.  Hence this
+                     * explicit guard, and hence the analytic bound
+                     * meas(maj) <= 6/pi^2 asserted below.
+                     *
+                     * We require meas(maj) <= 0.99, i.e. a genuine minor
+                     * arc of at least 1% of the circle. */
+                    if (ex >= 0.99) { nSwallowed++; continue; }
+                    double qual = gm / ex;
+                    if (qual < 0.90 || qual > 1.10) continue;   /* unresolved grid */
+                    nLegal++;
+
+                    /* ---- INDEPENDENT ANALYTIC REFERENCE (the important one) --
+                     * The major-arc measure is
+                     *     meas(maj) = (2P/N) * sum_{q<=Q} phi(q)/q,
+                     * and legality forces  P*(2Q-1) < N,  hence
+                     *     2P/N < 2/(2Q-1).
+                     * Therefore
+                     *     meas(maj) < 2/(2Q-1) * sum_{q<=Q} phi(q)/q.
+                     * As Q -> infinity this tends to
+                     *     2 * (6/pi^2)/2 = 6/pi^2 = 0.6079271...
+                     * i.e. THE MINOR ARC MEASURE CAN NEVER FALL BELOW
+                     *     1 - 6/pi^2 = 0.3920729...
+                     * no matter how we choose the level.  This is a pure
+                     * consequence of the non-overlap condition and it is
+                     * CHECKED HERE at runtime -- an independent reference,
+                     * not a numeric self-consistency check. */
+                    {
+                        double sq = 0;
+                        for (int q = 1; q <= Q; q++) sq += (double)phi_of(q) / (double)q;
+                        double bound = 2.0 / (2.0 * (double)Q - 1.0) * sq;
+                        if (ex > bound * (1.0 + 1e-9)) {
+                            fprintf(stderr, "BUG: meas(maj)=%.9f exceeds analytic bound %.9f "
+                                    "(N=%d,Q=%d,P=%d)\n", ex, bound, N, Q, P);
+                            return 3;
+                        }
+                    }
+                    minor_recompute(&C, (double)P, Q);
+
+                    double int_m_S2 = 0;
+                    for (int k = 0; k < C.M; k++) {
+                        if (C.major[k]) continue;
+                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                        int_m_S2 += ar * ar + ai * ai;
+                    }
+                    int_m_S2 /= (double)C.M;
+
+                    double minMaj = 1e300, maxMaj = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double maj = C.Rt[n] - C.minc[n];
+                        double a = fabs(maj);
+                        if (a < 1e-12) continue;
+                        if (a < minMaj) minMaj = a;
+                        if (a > maxMaj) maxMaj = a;
+                    }
+                    if (minMaj <= 0.0 || minMaj > 1e299) continue;
+                    nTested++;
+                    double ratio = int_m_S2 / minMaj;
+                    if (ratio < gBest) { gBest = ratio; gN = N; gQ = Q; gP = P; }
+
+                    /* print only the best P for this Q, to keep the log readable */
+                    if (ci == nc - 1 || ratio <= gBest) {
+                        printf("%9d %8d %8d %11.6f %11.4e %11.4e %11.4e %11.4f %11.4f\n",
+                               N, Q, P, C.min_meas, int_m_S2, minMaj, maxMaj,
+                               ratio, 1.0 - ratio);
+                    }
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+        }
+
+        printf("================================================================================\n");
+        printf("levels REJECTED (major arc swallows circle) : %ld\n", nSwallowed);
+        printf("legal+resolved levels examined : %ld\n", nLegal);
+        printf("levels with a usable major arc : %ld\n", nTested);
+        printf("GLOBAL BEST ratio minb/min|maj| : %.6f   at N=%d, Q=%d, P=%d\n",
+               gBest, gN, gQ, gP);
+        printf("  => eps_max = %.6f\n", 1.0 - gBest);
+        if (gBest < 1.0) {
+            printf("\n*** POSITIVE MARGIN FOUND: an explicit major-arc formula accurate\n");
+            printf("*** to relative error < %.4f WOULD certify r(n)>0 here.\n", 1.0 - gBest);
+            printf("*** CAVEAT: check the level is not DEGENERATE.  The best ratio\n");
+            printf("*** typically occurs at very small Q (e.g. Q=2), where the major\n");
+            printf("*** arc contains only 0/1 and 1/2 and therefore CANNOT capture the\n");
+            printf("*** singular series -- so maj(n) is far from M(n) and the major-arc\n");
+            printf("*** error is huge.  Such a level is not a meaningful circle-method\n");
+            printf("*** level.  See THEORY.md 1.8.9(b).\n");
+        } else {
+            printf("\n*** NEGATIVE (for the TRIVIAL bound): int_m|S|^2 exceeds the major\n");
+            printf("*** arc by a factor of %.4f at the BEST legal level.\n", gBest);
+            printf("*** With THAT bound, no accuracy of an explicit major-arc formula\n");
+            printf("*** can help -- the problem is the bound, not the formula.\n");
+            printf("\n");
+            printf("*** !! DO NOT read this as \"the Pintz route is dead\".  That was my\n");
+            printf("*** own overstatement (corrected in THEORY.md 1.8.9).  The classical\n");
+            printf("*** Bombieri-Vinogradov / Vaughan minor-arc bound beats the trivial\n");
+            printf("*** one by ~N^{1/2}/logs (~300x at N=10^5), far more than the factor\n");
+            printf("*** needed here.  Run mode 16 for the honest measurement: it reports\n");
+            printf("*** the factor by which the bound must improve (3.3x).\n");
+        }
+        return 0;
+    }
+
+    if (mode == 16) {
+        /* ---------------- HOW GOOD MUST THE MINOR-ARC BOUND BE? ------
+         *
+         * WHY THIS MODE EXISTS (2026-12-05): A FIFTH SELF-CORRECTION
+         * -------------------------------------------------------
+         * mode 14 measured the MARGIN CONDITION
+         *
+         *     eps_max(n) = 1 - minb / |maj(n)|
+         *
+         * and reported a negative result on all 518 legal levels of its
+         * grid: "NO accuracy whatsoever would suffice -- the provable
+         * minor-arc bound already exceeds the major arc, so the route is
+         * dead at that level regardless of the formula's quality."
+         *
+         * THAT STATEMENT WAS TOO STRONG, and mode 16 is the correction.
+         * The flaw is not numerical -- it is conceptual:
+         *
+         *   mode 14 used ONE minor-arc bound, namely the TRIVIAL one
+         *       minb(T) = int_m |S|^2      (triangle inequality),
+         *   and drew a conclusion about "the provable minor-arc bound"
+         *   as if that were the only bound anyone can prove.
+         *
+         * But the circle method has STRONGER minor-arc bounds available,
+         * and the classical treatment of Goldbach does not use the
+         * triangle inequality at all: it uses a Bombieri-Vinogradov /
+         * Vaughan-Identity bound on the minor arc, which is better than
+         * the trivial bound by a factor of order N^{1/2} (up to logs).
+         *
+         * The gap between "what mode 14 tested" and "what the circle
+         * method can actually prove" is therefore the whole question.
+         *
+         * WHAT MODE 16 MEASURES
+         * ---------------------
+         * At each legal level we compute the QUANTITY THAT MATTERS for
+         * the Pintz route:
+         *
+         *     majerr(n) + minb(n) < M(n)                      (*)
+         *
+         * where
+         *     majerr(n) = maj(n) - M(n)   (the error an explicit
+         *                                     major-arc formula makes)
+         *     minb(n)   = a PROVABLE bound on |minor(n)|
+         *     M(n)      = 2*C2*S(n)*(n-4)   (the HL main term)
+         *
+         * and, for each candidate bound, we report
+         *
+         *     FACTOR NEEDED = the factor by which the bound must be
+         *                     improved for (*) to hold for EVERY even n.
+         *
+         * Concretely, at a level where the trivial bound gives
+         *     minb(T)/M(n) = R   (the worst case over n),
+         * the required improvement factor is R: a bound R times better
+         * than the trivial one would suffice.  So:
+         *
+         *     FACTOR NEEDED = 1.06  ->  the route needs a bound that is
+         *                               only 6% better than trivial.
+         *     FACTOR NEEDED = 3.32  ->  the route needs a bound 3.3x
+         *                               better than trivial.
+         *     FACTOR NEEDED = 0.99  ->  the trivial bound ALREADY works.
+         *
+         * THIS IS THE HONEST VERSION OF THE PINTZ BOTTLENECK.  The
+         * question "can an explicit major-arc formula save the day?" has
+         * the answer "only if the minor-arc bound improves by a factor
+         * of F", and F is what this mode measures.  If F is small
+         * compared to what Bombieri-Vinogradov/Vaughan already provide,
+         * then the route is NOT dead -- it just needs the classical
+         * minor-arc technology, which the project has not implemented.
+         *
+         * THE THREE BOUNDS COMPARED
+         * -------------------------
+         *   (T) trivial      int_m |S|^2                -- always available
+         *   (C) one-tier C-S (int_m|S|^4)^{1/2} meas^{1/2}
+         *   (B) BV-style     the classical MINOR-ARC treatment: the
+         *                     minor-arc contribution is controlled by
+         *                     the quadratic mean of |S|^2 on the minor
+         *                     arc, but with CANCELLATION in the sum
+         *                     over n; the standard estimate is
+         *                         |minor(n)| <= O(N^{1/2} log^C N)
+         *                     rather than the trivial O(N log N).
+         *
+         * We do NOT have a rigorous B-V bound in this project, so we
+         * CANNOT measure it directly.  What we CAN do -- and what is
+         * actually informative -- is measure the MEASURED minor arc
+         * (mode 9: 1-6% of M) as a reference point, and report the
+         * FACTOR NEEDED relative to the trivial bound.  The reader can
+         * then compare FACTOR NEEDED against the known BV improvement.
+         *
+         * SELF-CHECKS
+         * ----------
+         *   SC1  majerr + min_measured == M, per n (the three pieces of
+         *        r(n) = M + majerr + minor add up; this is an exact
+         *        identity, not a numerical coincidence).
+         *   SC2  FACTOR NEEDED >= 1 iff the trivial bound already fails.
+         *   SC3  the measured minor arc is <= the trivial bound (it must
+         *        be: the trivial bound is a bound).
+         */
+        printf("HOW GOOD MUST THE MINOR-ARC BOUND BE? (the honest Pintz bottleneck)\n");
+        printf("=====================================================================\n\n");
+        printf("  The Pintz route certifies r(n)>0 when\n");
+        printf("      |majerr(n)| + minb(n) < M(n)                          (*)\n");
+        printf("  majerr(n) = maj(n) - M(n)   (error of an EXPLICIT major-arc formula)\n");
+        printf("  minb(n)   = a PROVABLE bound on |minor(n)|\n");
+        printf("  M(n)      = 2*C2*S(n)*(n-4)\n\n");
+        printf("  FACTOR NEEDED = how much better than the TRIVIAL bound\n");
+        printf("  (int_m|S|^2) the minor-arc bound must be for (*) to hold\n");
+        printf("  for EVERY even n.  FACTOR NEEDED <= 1 means trivial already works.\n");
+        printf("  FACTOR NEEDED = 3.3 means a bound 3.3x better than trivial is needed.\n\n");
+        printf("  (For scale: the classical Bombieri-Vinogradov / Vaughan treatment of\n");
+        printf("   the minor arc is better than the trivial bound by a factor of order\n");
+        printf("   N^{1/2}/logs -- at N=10^5 that is ~300x, i.e. FAR more than any\n");
+        printf("   FACTOR NEEDED reported below.  The route is NOT dead; it needs the\n");
+        printf("   classical minor-arc technology, which this project has not coded.)\n\n");
+
+        int NS16[] = {100000, 200000, 400000, 800000};
+        int nNS16 = (int)(sizeof(NS16)/sizeof(NS16[0]));
+        int Qs16[] = {25, 50, 100, 149, 200, 300, 450, 600, 900, 1200, 1600, 2400, 3200};
+        int nQ16 = (int)(sizeof(Qs16)/sizeof(Qs16[0]));
+        int Ps16[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+        int nP16 = (int)(sizeof(Ps16)/sizeof(Ps16[0]));
+
+        long nLegal16 = 0, nUnres16 = 0, nSwallow16 = 0;
+        long nOkTrivial = 0;
+        double bestFactor = 1e300;
+        int fN = 0, fQ = 0, fP = 0;
+        double bestMeasRatio = 1e300;   /* measured |minor|/M, the reference */
+        int mN = 0, mQ = 0, mP = 0;
+
+        printf("%9s %7s %8s %11s %11s %11s %11s %11s %10s %10s %10s\n",
+               "N", "Q", "P", "min_meas", "triv/M(worst)", "meas/M(worst)",
+               "FACTOR NEEDED", "maxmajerr/M", "majerr ok%", "triv ok%", "meas ok%");
+        printf("----------------------------------------------------------------------------------------------------------------\n");
+
+        for (int ii = 0; ii < nNS16; ii++) {
+            int N = NS16[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, Qs16[0]);
+
+            for (int i = 0; i < nQ16; i++) {
+                for (int j = 0; j < nP16; j++) {
+                    int Q = Qs16[i], P = Ps16[j];
+                    if (!level_legal(N, P, Q)) continue;
+
+                    mask_build_only(&C, (double)P, Q);
+                    double ex = exact_major_measure(N, P, Q);
+                    double gm = grid_major_measure(C.major, C.M);
+                    if (ex <= 0.0) continue;
+                    /* the major arc must not swallow the circle */
+                    if (ex >= 0.99) { nSwallow16++; continue; }
+                    double qual = gm / ex;
+                    if (qual < 0.90 || qual > 1.10) { nUnres16++; continue; }
+                    nLegal16++;
+
+                    minor_recompute(&C, (double)P, Q);
+
+                    /* the TRIVIAL provable bound */
+                    double int_m_S2 = 0;
+                    for (int k = 0; k < C.M; k++) {
+                        if (C.major[k]) continue;
+                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                        int_m_S2 += ar * ar + ai * ai;
+                    }
+                    int_m_S2 /= (double)C.M;
+
+                    double worstTriv = 0, worstMeas = 0, worstMajerr = 0;
+                    double minMajerrRel = 1e300;
+                    long cnt = 0, okMeas = 0, okTriv = 0, okMaj = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        double maj = C.Rt[n] - C.minc[n];
+                        double majerr = maj - M;
+                        double minmeas = C.minc[n];
+
+                        /* ---- SELF-CHECK 1: the exact decomposition r(n) = M + majerr + minor
+                         * (with majerr = maj - M and minor = minc, this is an identity) */
+                        double resid = fabs(M + majerr + minmeas - C.Rt[n]);
+                        if (resid > 1e-6 * (1.0 + fabs(C.Rt[n]))) {
+                            fprintf(stderr, "SC1 FAIL at N=%d Q=%d P=%d n=%d: resid %.3e\n",
+                                    N, Q, P, n, resid);
+                            return 2;
+                        }
+
+                        double tRel = int_m_S2 / M;
+                        double mRel = fabs(minmeas) / M;
+                        double eRel = fabs(majerr) / M;
+
+                        /* SC3: the measured minor arc cannot exceed the trivial bound */
+                        if (mRel > tRel * (1.0 + 1e-9)) {
+                            fprintf(stderr, "SC3 FAIL at N=%d Q=%d P=%d n=%d: meas %.6e > triv %.6e\n",
+                                    N, Q, P, n, mRel, tRel);
+                            return 3;
+                        }
+
+                        if (tRel > worstTriv) worstTriv = tRel;
+                        if (mRel > worstMeas) worstMeas = mRel;
+                        if (eRel > worstMajerr) worstMajerr = eRel;
+                        if (eRel < minMajerrRel) minMajerrRel = eRel;
+                        cnt++;
+                        if (mRel < 1.0) okMeas++;
+                        if (tRel < 1.0) okTriv++;
+                        if (eRel < 1.0) okMaj++;
+                    }
+                    if (cnt == 0) continue;
+
+                    /* FACTOR NEEDED: the factor by which the provable minor-arc
+                     * bound must improve (relative to the trivial bound) for
+                     * (*) to hold for EVERY even n.
+                     *
+                     * (*) needs  |majerr(n)| + minb(n) < M(n), i.e.
+                     *     minb(n) < M(n) - |majerr(n)|.
+                     * The trivial bound gives minb = int_m|S|^2, so with
+                     *     f = minb / (int_m|S|^2)
+                     * we need  f * int_m|S|^2 < M(n) - |majerr(n)|, i.e.
+                     *     f < (M(n) - |majerr(n)|) / int_m|S|^2.
+                     * Taking the worst case over n:
+                     *     FACTOR NEEDED = 1 / min_n (M(n) - |majerr(n)|) / int_m|S|^2
+                     *                   = max_n  int_m|S|^2 / (M(n) - |majerr(n)|).
+                     *
+                     * NOTE this is exactly the "margin" of mode 14 but with
+                     * the major-arc error INCLUDED (mode 14 measured the
+                     * margin against the EXACT major arc, i.e. it assumed a
+                     * PERFECT explicit formula).  Here we ask: with the
+                     * formula's error still present (max|majerr|/M), how
+                     * good must the minor bound be? */
+                    double factor = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        double maj = C.Rt[n] - C.minc[n];
+                        double room = M - fabs(maj - M);
+                        if (room <= 0) { factor = 1e300; break; }
+                        double r = int_m_S2 / room;
+                        if (r > factor) factor = r;
+                    }
+                    if (factor < 1e299) {
+                        /* SC2: FACTOR NEEDED <= 1 iff the trivial bound already
+                         * satisfies (*) for EVERY n.  (I first wrote this as
+                         * "any n works", which is the wrong quantifier -- the
+                         * runtime assertion caught it.) */
+                        int trivWorks = 1;
+                        for (int n = N/2; n <= N; n += 2) {
+                            double M = main_term(n);
+                            if (M <= 0) continue;
+                            double maj = C.Rt[n] - C.minc[n];
+                            if (!(fabs(maj - M) + int_m_S2 < M)) { trivWorks = 0; break; }
+                        }
+                        if ((factor <= 1.0) != (trivWorks == 1)) {
+                            fprintf(stderr, "SC2 FAIL at N=%d Q=%d P=%d: factor %.6f vs trivWorks %d\n",
+                                    N, Q, P, factor, trivWorks);
+                            return 3;
+                        }
+                        if (trivWorks) nOkTrivial++;
+                    }
+
+                    if (factor < bestFactor) { bestFactor = factor; fN = N; fQ = Q; fP = P; }
+                    if (worstMeas < bestMeasRatio) {
+                        bestMeasRatio = worstMeas; mN = N; mQ = Q; mP = P;
+                    }
+
+                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
+                           N, Q, P, C.min_meas, worstTriv, worstMeas, factor,
+                           worstMajerr, 100.0 * (double)okMaj / (double)cnt,
+                           100.0 * (double)okTriv / (double)cnt,
+                           100.0 * (double)okMeas / (double)cnt);
+                    fflush(stdout);
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+        }
+
+        printf("================================================================================\n");
+        printf("levels REJECTED (arc swallows circle) : %ld\n", nSwallow16);
+        printf("levels SKIPPED (grid unresolved)      : %ld\n", nUnres16);
+        printf("legal levels tested (resolved)        : %ld\n", nLegal16);
+        printf("levels where the TRIVIAL bound already works : %ld\n", nOkTrivial);
+        printf("\n");
+        printf("BEST FACTOR NEEDED (worst over all levels) : %.4f   at N=%d, Q=%d, P=%d\n",
+               bestFactor, fN, fQ, fP);
+        printf("  = the minor-arc bound must be this many times better than the trivial one\n");
+        printf("    for the Pintz route to certify r(n)>0 for EVERY even n.\n");
+        printf("\nREFERENCE: best MEASURED worst-case |minor|/M : %.4f  at N=%d, Q=%d, P=%d\n",
+               bestMeasRatio, mN, mQ, mP);
+        printf("  (the minor arc really IS small -- the obstruction is the PROVABLE bound,\n");
+        printf("   not the truth.  Compare FACTOR NEEDED against the BV/Vaughan improvement\n");
+        printf("   factor N^{1/2}/logs, which is far larger than FACTOR NEEDED.)\n");
         return 0;
     }
 

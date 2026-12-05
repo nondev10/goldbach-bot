@@ -13,7 +13,9 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         run-pintz-feas run-pintz-growth run-pintz-detail run-pintz-sweep run-pintz-2d \
         run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e \
         run-pintz-worstcase run-pintz-singular run-pintz-resolution run-pintz-bugdemo \
-        run-paritybreak run-paritybreak-m1 run-paritybreak-m2 run-paritybreak-m3
+        run-pintz-margin run-pintz-frontier run-pintz-factor \
+        run-paritybreak run-paritybreak-m1 run-paritybreak-m2 run-paritybreak-m3 \
+        run-paritybreak-m4
 
 all: $(BINS)
 
@@ -163,6 +165,25 @@ run-pintz-bugdemo: $(BUILD)/pintz
 	./$(BUILD)/pintz 13 > results/pintz_bugdemo.txt 2>&1
 	@tail -8 results/pintz_bugdemo.txt
 
+# mode 14 (2026-12-05): the MARGIN CONDITION for an explicit major-arc
+# formula.  eps_max(n) = 1 - minb/|maj(n)|; the HL main term drops out.
+run-pintz-margin: $(BUILD)/pintz
+	./$(BUILD)/pintz 14 > results/pintz_margin.txt 2>&1
+	@tail -24 results/pintz_margin.txt
+
+# mode 15 (2026-12-05): the LEGALITY FRONTIER -- fine Q scan with P at
+# its maximum legal value, to make the negative result adversarial-proof.
+run-pintz-frontier: $(BUILD)/pintz
+	./$(BUILD)/pintz 15 > results/pintz_frontier.txt 2>&1
+	@tail -12 results/pintz_frontier.txt
+
+# mode 16 (2026-12-05): HOW GOOD MUST THE MINOR-ARC BOUND BE?
+# FACTOR NEEDED = the factor by which a provable minor-arc bound must
+# improve on the trivial one for the Pintz route to certify r(n) > 0.
+run-pintz-factor: $(BUILD)/pintz
+	./$(BUILD)/pintz 16 > results/pintz_factor.txt 2>&1
+	@tail -16 results/pintz_factor.txt
+
 # --- parity barrier (bypassing it) -------------------------------------
 run-paritybreak: $(BUILD)/paritybreak
 	./$(BUILD)/paritybreak 1 1000000 > results/paritybreak_m1.txt 2>&1
@@ -181,3 +202,10 @@ run-paritybreak-m2: $(BUILD)/paritybreak
 run-paritybreak-m3: $(BUILD)/paritybreak
 	./$(BUILD)/paritybreak 3 1000000 > results/paritybreak_m3.txt 2>&1
 	@tail -12 results/paritybreak_m3.txt
+
+# mode 4 (2026-12-05): the architecture x depth budget table.
+# The sieve survives iff D > 4; the twist is exact iff D < 3;
+# => the incompatibility window is D in (3, 4].
+run-paritybreak-m4: $(BUILD)/paritybreak
+	./$(BUILD)/paritybreak 4 1000000 > results/paritybreak_m4.txt 2>&1
+	@tail -16 results/paritybreak_m4.txt

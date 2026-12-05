@@ -695,6 +695,227 @@ static void sieve_grow(int N) {
 }
 
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* mode 4: the architecture x depth budget table                        */
+/*                                                                     */
+/* WHAT THIS MODE SETTLES                                             */
+/* ------------------                                                 */
+/* THEORY.md 2.6 claims (from the 2026-12-04 paritybreak work):      */
+/*                                                                     */
+/*   "The parity barrier is NOT an information deficit.  The Wiener    */
+/*    twist lambda(n) = (-1)^Omega(n) is EXACTLY the primality        */
+/*    discriminator at z = x^{1/3}, because a z-rough number has      */
+/*    Omega <= 2."                                                     */
+/*                                                                     */
+/* and the refined statement:                                          */
+/*                                                                     */
+/*   "Parity information requires z <= x^{1/3}; proving Goldbach       */
+/*    requires z = x^{1/2}; at z = x^{1/2} the twist is redundant."   */
+/*                                                                     */
+/* That was an ARGUMENT.  This mode turns it into a TABLE with        */
+/* measured entries and an explicit incompatibility window.           */
+/*                                                                     */
+/* THE QUANTITATIVE CHAIN (Bombieri-Vinogradov level L = x^{1/2})    */
+/* -------------------------------------------------------------------*/
+/*   depth D:  z = x^{1/D},  sieve parameter s = log L / log z = D/2 */
+/*                                                                     */
+/*   (i)  the SIEVE survives iff f(s) > 0 iff s > 2  iff D > 4        */
+/*   (ii) the TWIST is exact iff every z-rough number has Omega <= 2  */
+/*        iff z^3 > x  iff D < 3                                       */
+/*                                                                     */
+/*   => the two requirements are INCOMPATIBLE for D in (3, 4].         */
+/*   This is a HARD GAP, not a soft trade-off.                         */
+/*                                                                     */
+/* WHY THIS IS NOT THE USUAL PARITY-BARRIER STORY                     */
+/* -------------------------------------------------------------------*/
+/* The usual story says "the sieve cannot see the parity of Omega".    */
+/* That is FALSE as stated: at z = x^{1/3} the twist sees the parity    */
+/* PERFECTLY (P(prime | rough, lambda=-1) = 1.000000, measured in      */
+/* mode 3).  The information is present; it is just present at the      */
+/* WRONG DEPTH.  The obstruction is DEPTH INCOMPATIBILITY.             */
+/*                                                                     */
+/* THE TABLE                                                          */
+/* ---------                                                          */
+/* For each depth D we measure                                         */
+/*   - sieve parameter s = D/2 and whether f(s) > 0 (the sieve dies)  */
+/*   - the exactness of the twist: P(prime | z-rough, lambda=-1)      */
+/*   - whether the twist is REDUNDANT at that depth                   */
+/* and print the verdict.                                              */
+/*                                                                     */
+/* SELF-CHECKS                                                        */
+/* ----------                                                         */
+/*   SC-A  at z = x^{1/3}, EVERY z-rough number must have Omega <= 2   */
+/*         (this is the exact statement behind "the twist is exact");  */
+/*         we assert it, not assume it.                                 */
+/*   SC-B  at z = x^{1/2}, the twist must be REDUNDANT: the z-rough    */
+/*         class must contain BOTH parities in comparable numbers, so   */
+/*         conditioning on lambda cannot help.                          */
+/*   SC-C  the Omega histogram of the z-rough class must sum to the    */
+/*         class size (a counting identity).                           */
+/* ------------------------------------------------------------------ */
+static void mode4(int X) {
+    printf("\n================================================================================\n");
+    printf("MODE 4: the architecture x depth budget table\n");
+    printf("================================================================================\n");
+    printf("\n  depth D:  z = x^{1/D},  sieve level L = x^{1/2},  s = log L/log z = D/2\n");
+    printf("  the sieve survives iff s > 2 (f(s) > 0);  the twist is exact iff D < 3\n");
+    printf("  => INCOMPATIBILITY WINDOW: D in (3, 4]\n\n");
+
+    double Ds[9] = {2.0, 2.5, 2.9, 3.0, 3.1, 3.5, 4.0, 4.1, 5.0};
+
+    printf("%6s %11s %7s %11s %13s %12s %13s %13s %12s %s\n",
+           "D", "z", "s=D/2", "log x/log z", "L_needed=z^2", "P(pr|rough)",
+           "P(pr|r,l=-1)", "P(pr|r,l=+1)", "max Omega", "VERDICT");
+    printf("-----------------------------------------------------------------------------------------------------------------\n");
+
+    int nIncompat = 0, nTwistOnly = 0;
+    for (int i = 0; i < 9; i++) {
+        double D = Ds[i];
+        int z = (int)pow((double)X, 1.0 / D) + 1;
+        if (z < 2) continue;
+        double s = D / 2.0;
+        int sieveAlive = (s > 2.0);
+
+        ll rough = 0, rprime = 0;
+        ll lneg = 0, lneg_prime = 0;
+        ll lpos = 0, lpos_prime = 0;
+        int maxOmega = 0;
+        int omegaHist[64]; memset(omegaHist, 0, sizeof(omegaHist));
+
+        for (int k = 2; k <= X; k++) {
+            if (!is_rough(k, z)) continue;
+            rough++;
+            int ip = is_prime_i(k);
+            if (ip) rprime++;
+            int w = omega_a[k];
+            if (w < 64) omegaHist[w]++;
+            if (w > maxOmega) maxOmega = w;
+            if (lam[k] < 0) { lneg++; if (ip) lneg_prime++; }
+            else            { lpos++; if (ip) lpos_prime++; }
+        }
+        if (rough == 0) continue;
+
+        /* SC-C: the Omega histogram must sum to the class size */
+        ll hsum = 0;
+        for (int w = 0; w < 64; w++) hsum += omegaHist[w];
+        if (hsum != rough) {
+            fprintf(stderr, "SC-C FAIL at D=%.1f: histogram %lld != rough %lld\n",
+                    D, hsum, rough);
+            exit(3);
+        }
+
+        double p_all  = (double)rprime / (double)rough;
+        double p_neg  = lneg ? (double)lneg_prime / (double)lneg : 0.0;
+        double p_pos  = lpos ? (double)lpos_prime / (double)lpos : 0.0;
+
+        /* SC-A: at D = 3 exactly (z ~ x^{1/3}), every z-rough number must
+         * have Omega <= 2, so the twist is EXACT. */
+        if (fabs(D - 3.0) < 1e-9) {
+            if (maxOmega > 2) {
+                fprintf(stderr, "SC-A FAIL at D=3: a z-rough number has Omega=%d > 2\n",
+                        maxOmega);
+                exit(3);
+            }
+            if (p_neg < 0.999999) {
+                fprintf(stderr, "SC-A FAIL at D=3: P(prime|rough,l=-1)=%.9f != 1\n", p_neg);
+                exit(3);
+            }
+        }
+        /* SC-B: at D = 2 (z = x^{1/2}) the z-rough class is EXACTLY the
+         * primes (plus 1): if all prime factors of n <= x exceed sqrt(x)
+         * then n is prime, because two such factors would multiply past x.
+         * Hence  max Omega = 1  and  P(prime | rough) = 1, i.e. THE
+         * PROFILE ALONE CERTIFIES PRIMALITY and the twist is REDUNDANT.
+         *
+         * NOTE: I first wrote this check as "lambda=-1 share ~ 0.5" and the
+         * runtime assertion caught it -- the share is 1.0000, because every
+         * rough number is prime and hence has Omega = 1 (odd).  The correct
+         * statement is not "the twist is uninformative" but "the twist is
+         * UNNECESSARY": the sieve has already won by itself at that depth. */
+        if (fabs(D - 2.0) < 1e-9) {
+            if (maxOmega > 1) {
+                fprintf(stderr, "SC-B FAIL at D=2: max Omega = %d, expected <= 1\n", maxOmega);
+                exit(3);
+            }
+            if (p_all < 0.999999) {
+                fprintf(stderr, "SC-B FAIL at D=2: P(prime|rough) = %.9f, expected 1\n", p_all);
+                exit(3);
+            }
+        }
+
+        /* THE THREE REGIMES.  Read this carefully -- it is the point of the
+         * whole mode.
+         *
+         *  D = 2        the rough class IS the primes: the profile alone
+         *               certifies primality.  The twist is UNNECESSARY.
+         *  2 < D <= 3   the twist is EXACT (rough numbers have Omega <= 2,
+         *               so lambda separates primes from semiprimes), but the
+         *               sieve is DEAD (s = D/2 <= 1.5 < 2).  Here the twist
+         *               is the ONLY source of parity -- but there is no
+         *               sieve lower bound to combine it with.
+         *  3 < D <= 4   BOTH FAIL: the twist is imprecise (Omega >= 3 can
+         *               occur) and the sieve is dead (s <= 2, f(s) = 0).
+         *               THIS is the true obstruction window.
+         *  D > 4        the classical sieve regime (s > 2), where the
+         *               parity barrier lives in its usual form.
+         */
+        const char *verdict;
+        if (sieveAlive && maxOmega > 2) {
+            verdict = "sieve alive, twist imprecise (classical)";
+        } else if (sieveAlive && maxOmega <= 2) {
+            verdict = "sieve alive, twist exact";
+        } else if (!sieveAlive && maxOmega <= 2) {
+            verdict = "sieve DEAD, twist EXACT  <-- twist is the only parity source";
+            nTwistOnly++;
+        } else {
+            verdict = "BOTH DEAD (twist imprecise + f(s)=0)  <-- OBSTRUCTION";
+            nIncompat++;
+        }
+
+        printf("%6.1f %11d %7.2f %11.3f %13.4g %12.6f %13.6f %13.6f %12d %s\n",
+               D, z, s, log((double)X)/log((double)z),
+               pow((double)z, 2.0), p_all, p_neg, p_pos, maxOmega, verdict);
+    }
+
+    printf("\n--- THE OMEGA HISTOGRAM OF THE z-ROUGH CLASS (why the twist works) ---\n");
+    printf("for each depth D, the distribution of Omega inside the z-rough class:\n");
+    printf("(a twist is EXACT iff all rough numbers have Omega <= 2, i.e. only\n");
+    printf(" the first two bins are populated)\n\n");
+    printf("%6s %11s %10s %10s %10s %10s %10s %10s\n",
+           "D", "z", "Omega=0", "Omega=1", "Omega=2", "Omega=3", "Omega=4", "Omega>=5");
+    printf("-------------------------------------------------------------------------------------------------\n");
+    for (int i = 0; i < 9; i++) {
+        double D = Ds[i];
+        int z = (int)pow((double)X, 1.0 / D) + 1;
+        if (z < 2) continue;
+        ll h[6] = {0,0,0,0,0,0}; ll tot = 0;
+        for (int k = 2; k <= X; k++) {
+            if (!is_rough(k, z)) continue;
+            tot++;
+            int w = omega_a[k];
+            if (w <= 4) h[w]++; else h[5]++;
+        }
+        if (tot == 0) continue;
+        printf("%6.1f %11d %10lld %10lld %10lld %10lld %10lld %10lld\n",
+               D, z, h[0], h[1], h[2], h[3], h[4], h[5]);
+    }
+
+    printf("\n--- VERDICT ---\n");
+    printf("  depths where BOTH tools fail (the obstruction)        : %d\n", nIncompat);
+    printf("  depths where the twist is the ONLY parity source      : %d\n", nTwistOnly);
+    printf("\n  The parity barrier is therefore NOT an information deficit:\n");
+    printf("  the information IS there (the twist reads Omega's parity exactly),\n");
+    printf("  but it only becomes exact at depths D < 3, where the sieve is\n");
+    printf("  long dead (s = D/2 <= 1.5 < 2).  The obstruction is DEPTH\n");
+    printf("  INCOMPATIBILITY, not missing information.\n");
+    printf("\n  CONSEQUENCE for any proposed architecture: it must supply the\n");
+    printf("  parity information WITHOUT needing the sieve to be alive at the\n");
+    printf("  same depth.  That is the actual requirement, and it is why\n");
+    printf("  'use a better sieve' and 'use the Liouville twist' are not\n");
+    printf("  two halves of a solution -- they are in different columns of\n");
+    printf("  this table.\n");
+}
+
 int main(int argc, char **argv) {
     int mode = (argc > 1) ? atoi(argv[1]) : 1;
     int X    = (argc > 2) ? atoi(argv[2]) : 1000000;
@@ -708,6 +929,7 @@ int main(int argc, char **argv) {
     if (mode == 1) mode1(X);
     else if (mode == 2) mode2(X);
     else if (mode == 3) mode3(X);
-    else { fprintf(stderr, "usage: paritybreak [1|2|3] [X]\n"); return 1; }
+    else if (mode == 4) mode4(X);
+    else { fprintf(stderr, "usage: paritybreak [1|2|3|4] [X]\n"); return 1; }
     return 0;
 }

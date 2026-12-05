@@ -1,0 +1,54 @@
+
+================================================================================
+MODE 4: the architecture x depth budget table
+================================================================================
+
+  depth D:  z = x^{1/D},  sieve level L = x^{1/2},  s = log L/log z = D/2
+  the sieve survives iff s > 2 (f(s) > 0);  the twist is exact iff D < 3
+  => INCOMPATIBILITY WINDOW: D in (3, 4]
+
+     D           z   s=D/2 log x/log z  L_needed=z^2  P(pr|rough)  P(pr|r,l=-1)  P(pr|r,l=+1)    max Omega VERDICT
+-----------------------------------------------------------------------------------------------------------------
+   2.0        1001    1.00       2.000     1.002e+06     1.000000      1.000000      0.000000            1 sieve DEAD, twist EXACT  <-- twist is the only parity source
+   2.5         252    1.25       2.499      6.35e+04     0.797074      1.000000      0.000000            2 sieve DEAD, twist EXACT  <-- twist is the only parity source
+   2.9         118    1.45       2.896     1.392e+04     0.681886      1.000000      0.000000            2 sieve DEAD, twist EXACT  <-- twist is the only parity source
+   3.0         100    1.50       3.000         1e+04     0.649831      1.000000      0.000000            2 sieve DEAD, twist EXACT  <-- twist is the only parity source
+   3.1          87    1.55       3.094          7569     0.636151      0.999694      0.000000            3 BOTH DEAD (twist imprecise + f(s)=0)  <-- OBSTRUCTION
+   3.5          52    1.75       3.496          2704     0.565668      0.980474      0.000000            3 BOTH DEAD (twist imprecise + f(s)=0)  <-- OBSTRUCTION
+   4.0          32    2.00       3.986          1024     0.513527      0.939525      0.000000            3 BOTH DEAD (twist imprecise + f(s)=0)  <-- OBSTRUCTION
+   4.1          30    2.05       4.062           900     0.496955      0.921361      0.000000            4 sieve alive, twist imprecise (classical)
+   5.0          16    2.50       4.983           256     0.409224      0.793779      0.000000            4 sieve alive, twist imprecise (classical)
+
+--- THE OMEGA HISTOGRAM OF THE z-ROUGH CLASS (why the twist works) ---
+for each depth D, the distribution of Omega inside the z-rough class:
+(a twist is EXACT iff all rough numbers have Omega <= 2, i.e. only
+ the first two bins are populated)
+
+     D           z    Omega=0    Omega=1    Omega=2    Omega=3    Omega=4   Omega>=5
+-------------------------------------------------------------------------------------------------
+   2.0        1001          0      78330          0          0          0          0
+   2.5         252          0      78444      19971          0          0          0
+   2.9         118          0      78468      36607          0          0          0
+   3.0         100          0      78473      42286          0          0          0
+   3.1          87          0      78475      44860         24          0          0
+   3.5          52          0      78483      58698       1563          0          0
+   4.0          32          0      78487      69300       5052          0          0
+   4.1          30          0      78488      72750       6699          1          0
+   5.0          16          0      78492      92255      20392        668          0
+
+--- VERDICT ---
+  depths where BOTH tools fail (the obstruction)        : 3
+  depths where the twist is the ONLY parity source      : 4
+
+  The parity barrier is therefore NOT an information deficit:
+  the information IS there (the twist reads Omega's parity exactly),
+  but it only becomes exact at depths D < 3, where the sieve is
+  long dead (s = D/2 <= 1.5 < 2).  The obstruction is DEPTH
+  INCOMPATIBILITY, not missing information.
+
+  CONSEQUENCE for any proposed architecture: it must supply the
+  parity information WITHOUT needing the sieve to be alive at the
+  same depth.  That is the actual requirement, and it is why
+  'use a better sieve' and 'use the Liouville twist' are not
+  two halves of a solution -- they are in different columns of
+  this table.
