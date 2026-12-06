@@ -571,10 +571,12 @@ READING:
   overstatement (corrected in THEORY.md 1.8.9 / mode 16).  This mode
   tests ONE bound -- the triangle inequality -- and generalising from
   "one bound fails" to "the route is dead" is invalid.  The classical
-  Bombieri-Vinogradov / Vaughan treatment of the minor arc is better
-  than the trivial bound by a factor of order N^{1/2}/logs (~300x at
-  N=10^5).  Run mode 16 for the honest version: it measures HOW MUCH
-  better the minor-arc bound must be for the route to work (3.3x).
+  Bombieri-Vinogradov / Vaughan treatment of the minor arc uses
+  CANCELLATION (via a Vaughan-type decomposition) and is genuinely
+  better than the trivial bound; we neither implement it nor quote a
+  factor for it.  Run mode 16 for the honest version: it measures HOW
+  MUCH better the minor-arc bound must be (3.3x), against the MEASURED
+  headroom by which the truth already beats the trivial bound (52x).
 
   A POSITIVE slope of the ratio vs N means the route gets WORSE with N.
   Note the fact that the minor arc is only 1-6% of the main term in

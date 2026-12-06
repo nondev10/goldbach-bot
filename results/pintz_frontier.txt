@@ -572,7 +572,15 @@ levels with a usable major arc : 1650
 GLOBAL BEST ratio minb/min|maj| : 1.060249   at N=50000, Q=2, P=15833
   => eps_max = -0.060249
 
-*** NEGATIVE: the provable minor-arc bound exceeds the major arc
-*** by a factor of 1.0602 at the BEST legal level.  No accuracy of
-*** an explicit major-arc formula can help, because the problem
-*** is not the formula's quality but the bound itself.
+*** NEGATIVE (for the TRIVIAL bound): int_m|S|^2 exceeds the major
+*** arc by a factor of 1.0602 at the BEST legal level.
+*** With THAT bound, no accuracy of an explicit major-arc formula
+*** can help -- the problem is the bound, not the formula.
+
+*** !! DO NOT read this as "the Pintz route is dead".  That was my
+*** own overstatement (corrected in THEORY.md 1.8.9).  The classical
+*** Bombieri-Vinogradov / Vaughan minor-arc bound uses cancellation
+*** and is genuinely better than the trivial one; we neither implement
+*** it nor quote a factor for it.  Run mode 16 for the honest
+*** measurement: the factor by which the bound must improve (3.3x),
+*** against the MEASURED headroom (52x).

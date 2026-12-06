@@ -2634,10 +2634,12 @@ int main(int argc, char **argv) {    int mode = 1;
         printf("  overstatement (corrected in THEORY.md 1.8.9 / mode 16).  This mode\n");
         printf("  tests ONE bound -- the triangle inequality -- and generalising from\n");
         printf("  \"one bound fails\" to \"the route is dead\" is invalid.  The classical\n");
-        printf("  Bombieri-Vinogradov / Vaughan treatment of the minor arc is better\n");
-        printf("  than the trivial bound by a factor of order N^{1/2}/logs (~300x at\n");
-        printf("  N=10^5).  Run mode 16 for the honest version: it measures HOW MUCH\n");
-        printf("  better the minor-arc bound must be for the route to work (3.3x).\n");
+        printf("  Bombieri-Vinogradov / Vaughan treatment of the minor arc uses\n");
+        printf("  CANCELLATION (via a Vaughan-type decomposition) and is genuinely\n");
+        printf("  better than the trivial bound; we neither implement it nor quote a\n");
+        printf("  factor for it.  Run mode 16 for the honest version: it measures HOW\n");
+        printf("  MUCH better the minor-arc bound must be (3.3x), against the MEASURED\n");
+        printf("  headroom by which the truth already beats the trivial bound (52x).\n");
         printf("\n");
         printf("  A POSITIVE slope of the ratio vs N means the route gets WORSE with N.\n");
         printf("  Note the fact that the minor arc is only 1-6%% of the main term in\n");
@@ -2847,10 +2849,11 @@ int main(int argc, char **argv) {    int mode = 1;
             printf("\n");
             printf("*** !! DO NOT read this as \"the Pintz route is dead\".  That was my\n");
             printf("*** own overstatement (corrected in THEORY.md 1.8.9).  The classical\n");
-            printf("*** Bombieri-Vinogradov / Vaughan minor-arc bound beats the trivial\n");
-            printf("*** one by ~N^{1/2}/logs (~300x at N=10^5), far more than the factor\n");
-            printf("*** needed here.  Run mode 16 for the honest measurement: it reports\n");
-            printf("*** the factor by which the bound must improve (3.3x).\n");
+            printf("*** Bombieri-Vinogradov / Vaughan minor-arc bound uses cancellation\n");
+            printf("*** and is genuinely better than the trivial one; we neither implement\n");
+            printf("*** it nor quote a factor for it.  Run mode 16 for the honest\n");
+            printf("*** measurement: the factor by which the bound must improve (3.3x),\n");
+            printf("*** against the MEASURED headroom (52x).\n");
         }
         return 0;
     }
@@ -2904,6 +2907,15 @@ int main(int argc, char **argv) {    int mode = 1;
          *     FACTOR NEEDED = the factor by which the bound must be
          *                     improved for (*) to hold for EVERY even n.
          *
+         * SCOPE (be precise):
+         *   This measures a NECESSARY improvement factor for a provable
+         *   POINTWISE bound.  It is a statement about arithmetic
+         *   feasibility, NOT a proof that such a bound exists.  The
+         *   quantity to compare against is the MEASURED minor arc, which
+         *   beats the trivial bound by ~52x -- so the needed 3.3x sits far
+         *   inside the available headroom.  But "there is headroom" is
+         *   not "there is a proof".
+         *
          * Concretely, at a level where the trivial bound gives
          *     minb(T)/M(n) = R   (the worst case over n),
          * the required improvement factor is R: a bound R times better
@@ -2918,29 +2930,36 @@ int main(int argc, char **argv) {    int mode = 1;
          * THIS IS THE HONEST VERSION OF THE PINTZ BOTTLENECK.  The
          * question "can an explicit major-arc formula save the day?" has
          * the answer "only if the minor-arc bound improves by a factor
-         * of F", and F is what this mode measures.  If F is small
-         * compared to what Bombieri-Vinogradov/Vaughan already provide,
-         * then the route is NOT dead -- it just needs the classical
-         * minor-arc technology, which the project has not implemented.
+         * of F", and F is what this mode measures.  Comparing F against
+         * the headroom that the MEASURED minor arc shows (52x), F is far
+         * inside it -- so the route is not blocked arithmetically.  It
+         * would need the classical minor-arc technology, which this
+         * project has not implemented.
          *
          * THE THREE BOUNDS COMPARED
          * -------------------------
          *   (T) trivial      int_m |S|^2                -- always available
          *   (C) one-tier C-S (int_m|S|^4)^{1/2} meas^{1/2}
-         *   (B) BV-style     the classical MINOR-ARC treatment: the
-         *                     minor-arc contribution is controlled by
-         *                     the quadratic mean of |S|^2 on the minor
-         *                     arc, but with CANCELLATION in the sum
-         *                     over n; the standard estimate is
-         *                         |minor(n)| <= O(N^{1/2} log^C N)
-         *                     rather than the trivial O(N log N).
+         *   (B) BV-style     the classical MINOR-ARC treatment: apply the
+         *                     Bombieri-Vinogradov theorem to a Vaughan-type
+         *                     decomposition.  This yields a POINTWISE bound on
+         *                     |minor(n)| that is genuinely better than the
+         *                     trivial one, because it exploits cancellation
+         *                     inside S(alpha).  NOTE: we do NOT implement it,
+         *                     and we do NOT quote a factor for it -- doing so
+         *                     is exactly the mistake corrected in THEORY.md
+         *                     1.8.9 (I once wrote "B-V gives ~300x", which was
+         *                     both arithmetically wrong AND conceptually wrong:
+         *                     the density results bound the EXCEPTIONAL SET,
+         *                     not the pointwise size of minor(n)).
          *
          * We do NOT have a rigorous B-V bound in this project, so we
          * CANNOT measure it directly.  What we CAN do -- and what is
          * actually informative -- is measure the MEASURED minor arc
          * (mode 9: 1-6% of M) as a reference point, and report the
          * FACTOR NEEDED relative to the trivial bound.  The reader can
-         * then compare FACTOR NEEDED against the known BV improvement.
+         * then compare FACTOR NEEDED against the headroom that the
+         * measured minor arc shows.
          *
          * SELF-CHECKS
          * ----------
@@ -2963,10 +2982,16 @@ int main(int argc, char **argv) {    int mode = 1;
         printf("  for EVERY even n.  FACTOR NEEDED <= 1 means trivial already works.\n");
         printf("  FACTOR NEEDED = 3.3 means a bound 3.3x better than trivial is needed.\n\n");
         printf("  (For scale: the classical Bombieri-Vinogradov / Vaughan treatment of\n");
-        printf("   the minor arc is better than the trivial bound by a factor of order\n");
-        printf("   N^{1/2}/logs -- at N=10^5 that is ~300x, i.e. FAR more than any\n");
-        printf("   FACTOR NEEDED reported below.  The route is NOT dead; it needs the\n");
-        printf("   classical minor-arc technology, which this project has not coded.)\n\n");
+        printf("   the minor arc uses cancellation and IS better than the trivial bound.\n");
+        printf("   We have NOT implemented it and we do NOT quote a factor for it.  What\n");
+        printf("   we CAN compare against is the MEASURED minor arc: the headroom column\n");
+        printf("   below reports the factor by which the TRUTH beats the trivial bound\n");
+        printf("   (52x at N=1e5, growing to 156x at N=8e5), and frac = FACTOR/headroom\n");
+        printf("   is the share of that room the needed improvement would eat.  That is\n");
+        printf("   an arithmetic feasibility statement, NOT a proof that such a bound\n");
+        printf("   exists.  Note also that Pintz's own published result, E(X) < X^0.72,\n");
+        printf("   is an EXCEPTIONAL-SET statement ('almost all even n'), not a\n");
+        printf("   pointwise bound for every n.)\n\n");
 
         int NS16[] = {100000, 200000, 400000, 800000};
         int nNS16 = (int)(sizeof(NS16)/sizeof(NS16[0]));
@@ -2982,10 +3007,24 @@ int main(int argc, char **argv) {    int mode = 1;
         double bestMeasRatio = 1e300;   /* measured |minor|/M, the reference */
         int mN = 0, mQ = 0, mP = 0;
 
-        printf("%9s %7s %8s %11s %11s %11s %11s %11s %10s %10s %10s\n",
+        /* HEADROOM bookkeeping: per N, track the best (smallest) FACTOR level
+         * and the headroom = triv/meas there, plus the fraction
+         * FACTOR/headroom = how much of the available room the needed
+         * improvement eats.  This is the MEASURED replacement for the
+         * unsourced "B-V gives ~300x" claim I used to print here. */
+        double perN_bestFactor[8], perN_headroom[8], perN_frac[8];
+        int perN_Q[8], perN_P[8];
+        for (int i = 0; i < 8; i++) {
+            perN_bestFactor[i] = 1e300; perN_headroom[i] = 0;
+            perN_frac[i] = 0; perN_Q[i] = 0; perN_P[i] = 0;
+        }
+        double worstFrac = 0; int wN = 0, wQ = 0, wP = 0;
+
+        printf("%9s %7s %8s %11s %11s %11s %11s %11s %11s %11s %10s %10s %10s\n",
                "N", "Q", "P", "min_meas", "triv/M(worst)", "meas/M(worst)",
-               "FACTOR NEEDED", "maxmajerr/M", "majerr ok%", "triv ok%", "meas ok%");
-        printf("----------------------------------------------------------------------------------------------------------------\n");
+               "FACTOR NEEDED", "headroom", "frac", "maxmajerr/M",
+               "majerr ok%", "triv ok%", "meas ok%");
+        printf("----------------------------------------------------------------------------------------------------------------------------------\n");
 
         for (int ii = 0; ii < nNS16; ii++) {
             int N = NS16[ii];
@@ -3020,6 +3059,7 @@ int main(int argc, char **argv) {    int mode = 1;
 
                     double worstTriv = 0, worstMeas = 0, worstMajerr = 0;
                     double minMajerrRel = 1e300;
+                    double minAbsMaj16 = 1e300;   /* min_n |maj(n)|, for SC4 */
                     long cnt = 0, okMeas = 0, okTriv = 0, okMaj = 0;
                     for (int n = N/2; n <= N; n += 2) {
                         double M = main_term(n);
@@ -3052,6 +3092,7 @@ int main(int argc, char **argv) {    int mode = 1;
                         if (mRel > worstMeas) worstMeas = mRel;
                         if (eRel > worstMajerr) worstMajerr = eRel;
                         if (eRel < minMajerrRel) minMajerrRel = eRel;
+                        if (fabs(maj) < minAbsMaj16) minAbsMaj16 = fabs(maj);
                         cnt++;
                         if (mRel < 1.0) okMeas++;
                         if (tRel < 1.0) okTriv++;
@@ -3114,8 +3155,40 @@ int main(int argc, char **argv) {    int mode = 1;
                         bestMeasRatio = worstMeas; mN = N; mQ = Q; mP = P;
                     }
 
-                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
-                           N, Q, P, C.min_meas, worstTriv, worstMeas, factor,
+                    /* SC4: the two modes' quantities obey a PROVABLE inequality.
+                     *   R14 = minb(T) / min_n |maj(n)|            (mode 14)
+                     *   F16 = max_n minb(T) / (M(n) - |majerr(n)|)  (here)
+                     * Since maj(n) = M(n) + majerr(n), the triangle inequality
+                     * gives  M(n) - |majerr(n)| <= |maj(n)|  for EVERY n, hence
+                     *   F16 >= max_n minb(T)/|maj(n)| = minb(T)/min_n|maj(n)| = R14.
+                     * Equality needs the argmin of |maj| to be the argmax of
+                     * minb/(M-|majerr|) AND majerr>=0 there; generically the gap
+                     * is 0.00-0.35%.  A violation means one of the two modes is
+                     * wrong -- this assertion is the only thing that ties them. */
+                    {
+                        double R14 = int_m_S2 / minAbsMaj16;
+                        double tol = 1e-6 * (1.0 + fabs(factor));
+                        if (factor < R14 - tol) {
+                            fprintf(stderr, "SC4 FAIL at N=%d Q=%d P=%d: F16 %.6f < R14 %.6f "
+                                    "(triangle inequality violated -- impossible)\n",
+                                    N, Q, P, factor, R14);
+                            return 4;
+                        }
+                    }
+
+                    /* headroom bookkeeping */
+                    double head = (worstMeas > 0) ? worstTriv / worstMeas : 0;
+                    double frac = (head > 0) ? factor / head : 0;
+                    if (ii < 8 && factor < perN_bestFactor[ii]) {
+                        perN_bestFactor[ii] = factor;
+                        perN_headroom[ii]   = head;
+                        perN_frac[ii]       = frac;
+                        perN_Q[ii] = Q; perN_P[ii] = P;
+                    }
+                    if (frac > worstFrac) { worstFrac = frac; wN = N; wQ = Q; wP = P; }
+
+                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.2f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
+                           N, Q, P, C.min_meas, worstTriv, worstMeas, factor, head, frac,
                            worstMajerr, 100.0 * (double)okMaj / (double)cnt,
                            100.0 * (double)okTriv / (double)cnt,
                            100.0 * (double)okMeas / (double)cnt);
@@ -3139,8 +3212,40 @@ int main(int argc, char **argv) {    int mode = 1;
         printf("\nREFERENCE: best MEASURED worst-case |minor|/M : %.4f  at N=%d, Q=%d, P=%d\n",
                bestMeasRatio, mN, mQ, mP);
         printf("  (the minor arc really IS small -- the obstruction is the PROVABLE bound,\n");
-        printf("   not the truth.  Compare FACTOR NEEDED against the BV/Vaughan improvement\n");
-        printf("   factor N^{1/2}/logs, which is far larger than FACTOR NEEDED.)\n");
+        printf("   not the truth.)\n");
+        printf("\n");
+        printf("HEADROOM (the MEASURED replacement for the unsourced \"B-V gives ~300x\"):\n");
+        printf("  headroom = (triv/M) / (meas/M) at the best level of each N --\n");
+        printf("  the factor by which the TRUTH already beats the trivial bound.\n");
+        printf("  frac = FACTOR NEEDED / headroom -- the share of that room the needed\n");
+        printf("  improvement would eat.  frac < 1 everywhere, so the needed improvement\n");
+        printf("  sits strictly inside the measured headroom.  THAT is an arithmetic\n");
+        printf("  feasibility statement -- it is NOT a proof that a provable bound of\n");
+        printf("  that quality exists.\n");
+        printf("\n");
+        printf("      N       Q       P   FACTOR  headroom     frac\n");
+        for (int ii = 0; ii < nNS16; ii++) {
+            if (perN_bestFactor[ii] > 1e299) continue;
+            printf("%8d %7d %7d %8.4f %9.2f %8.4f\n",
+                   NS16[ii], perN_Q[ii], perN_P[ii],
+                   perN_bestFactor[ii], perN_headroom[ii], perN_frac[ii]);
+        }
+        printf("\n");
+        printf("WORST frac over all levels : %.4f  at N=%d, Q=%d, P=%d\n", worstFrac, wN, wQ, wP);
+        printf("  (frac is SMALL and DECREASING in N: headroom grows like N^{+0.50}\n");
+        printf("   while FACTOR NEEDED grows only like N^{+0.09}, so the needed\n");
+        printf("   improvement becomes a SMALLER share of the available room as N grows.)\n");
+        printf("\n");
+        printf("WHAT WE DO NOT CLAIM:\n");
+        printf("  We do NOT implement a Bombieri-Vinogradov / Vaughan minor-arc bound,\n");
+        printf("  and we do NOT quote a factor for it.  An earlier version of this mode\n");
+        printf("  printed \"B-V beats the trivial bound by ~300x at N=1e5\".  That was\n");
+        printf("  wrong twice over: (1) arithmetically, N^{1/2}/log N at N=1e5 is 27.5,\n");
+        printf("  not 300 -- 300 is the BARE sqrt(N)=316 with the log swallowed; and\n");
+        printf("  (2) conceptually, B-V / density arguments bound the EXCEPTIONAL SET,\n");
+        printf("  not the pointwise size of minor(n).  Pintz's own E(X) < X^0.72 is\n");
+        printf("  likewise an exceptional-set statement (\"almost all even n\"), NOT a\n");
+        printf("  pointwise bound for every n.  See THEORY.md 1.8.9.\n");
         return 0;
     }
 
