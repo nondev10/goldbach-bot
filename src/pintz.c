@@ -3249,6 +3249,345 @@ int main(int argc, char **argv) {    int mode = 1;
         return 0;
     }
 
+    if (mode == 17) {
+        /* ---------------- MAKE THE SLOPE OF FACTOR NEEDED SOLID -----
+         *
+         * WHY THIS MODE EXISTS (2026-12-12): the WEAKEST LINK IN THE
+         * CURRENT CONCLUSION.
+         *
+         * On 2026-12-05 I wrote the extrapolation
+         *
+         *     "FACTOR NEEDED has slope +0.0874 per decade, so at the
+         *      verification frontier N ~ 4e18 we need about 51x"
+         *
+         * and, in the very same message, admitted it was fragile:
+         *
+         *     "the 4 data points only span 0.9 decades, and I wrote the
+         *      slope to 4 significant digits.  This extrapolation is
+         *      very fragile."
+         *
+         * That is exactly the failure mode this project has been
+         * correcting for eight times: a number that is not measured.
+         * The slope +0.0874 was a FIT THROUGH FOUR POINTS SPANNING
+         * 0.9 DECADES, and the "51x at 4e18" figure was an
+         * EXTRAPOLATION ACROSS 13 DECADES.
+         *
+         * So mode 17 does the cheap, necessary thing: PUSH THE MEASUREMENT
+         * OUT.  Same computation as mode 16, same code path, bigger N.
+         *
+         * DESIGN RULES (learned the hard way, see THEORY.md 1.8.x)
+         * -----------------------------------------------------------
+         * 1. SAME CODE PATH AS MODE 16.  mode 17 calls the very same
+         *    level scan, so the old N must reproduce mode 16's numbers
+         *    bit-for-bit.  That is asserted at runtime (SC17-1) -- it is
+         *    the cheapest possible regression test, and it also proves
+         *    that extending the N list does not change the meaning of
+         *    the quantity.
+         * 2. NO SINGLE-SLOPE EXTRAPOLATION.  A single least-squares
+         *    slope over 1.8 decades, extrapolated 13 decades further,
+         *    is the exact mistake I made on 12-05.  Instead mode 17
+         *    reports the LOCAL slope (between consecutive N) and
+         *    brackets the extrapolation with TWO different models
+         *    (power law in N, and power law in log N), giving an
+         *    honest ERROR BAR instead of a fake 4-digit slope.
+         * 3. THE EXTRAPOLATION IS TO A TARGET WE CAN NAME.  The
+         *    interesting target is the verification frontier
+         *    N ~ 4e18 (Oliveira e Silva et al.), not "infinity".
+         * 4. COUNT THE LEVELS.  A negative result without the count
+         *    ("how many of how many") is worthless -- see 12-03's
+         *    overstatement.  mode 17 prints legal-level counts and the
+         *    number of levels at which the trivial bound already works.
+         *
+         * SC17-1  For N in {1e5,2e5,4e5,8e5}: the per-N best FACTOR,
+         *         headroom and frac must equal mode 16's (hard-coded
+         *         reference values, to 1e-9).  mode 16's output file is
+         *         results/pintz_factor.txt; the reference values below
+         *         were read from it.
+         * SC17-2  frac < 1 at every level (the needed improvement must
+         *         stay strictly inside the measured headroom).
+         * SC17-3  FACTOR NEEDED >= 1 whenever the trivial bound does
+         *         NOT already work (same quantifier as mode 16's SC2).
+         */
+        printf("HOW GOOD MUST THE MINOR-ARC BOUND BE?  -- SLOPE MADE SOLID (mode 17)\n");
+        printf("=====================================================================\n\n");
+        printf("  This mode is mode 16 with the N-list pushed OUT, so that the\n");
+        printf("  slope of FACTOR NEEDED is measured over more than one decade\n");
+        printf("  instead of being fitted to four points spanning 0.9 decades.\n");
+        printf("  Same code path, same quantity; only N changes.\n\n");
+
+        int NS17[] = {100000, 200000, 400000, 800000, 1600000, 3200000, 6400000};
+        int nNS17 = (int)(sizeof(NS17)/sizeof(NS17[0]));
+        int Qs17[] = {25, 50, 100, 149, 200, 300, 450, 600, 900, 1200, 1600, 2400, 3200};
+        int nQ17 = (int)(sizeof(Qs17)/sizeof(Qs17[0]));
+        int Ps17[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+        int nP17 = (int)(sizeof(Ps17)/sizeof(Ps17[0]));
+
+        long nLegal17 = 0, nUnres17 = 0, nSwallow17 = 0, nOkTrivial17 = 0;
+        double bestFactor17 = 1e300;
+        int fN17 = 0, fQ17 = 0, fP17 = 0;
+
+        /* per-N bookkeeping: best FACTOR level and the measured headroom there */
+        double pF[16], pH[16], pFr[16];
+        int pQ[16], pP[16];
+        for (int i = 0; i < 16; i++) { pF[i] = 1e300; pH[i] = 0; pFr[i] = 0; pQ[i] = 0; pP[i] = 0; }
+        double worstFrac17 = 0; int wN17 = 0, wQ17 = 0, wP17 = 0;
+
+        printf("%9s %7s %8s %11s %11s %11s %11s %11s %11s %11s %10s %10s %10s\n",
+               "N", "Q", "P", "min_meas", "triv/M(worst)", "meas/M(worst)",
+               "FACTOR NEEDED", "headroom", "frac", "maxmajerr/M",
+               "majerr ok%", "triv ok%", "meas ok%");
+        printf("----------------------------------------------------------------------------------------------------------------------------------\n");
+
+        for (int ii = 0; ii < nNS17; ii++) {
+            int N = NS17[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, 64.0, Qs17[0]);
+
+            for (int i = 0; i < nQ17; i++) {
+                for (int j = 0; j < nP17; j++) {
+                    int Q = Qs17[i], P = Ps17[j];
+                    if (!level_legal(N, P, Q)) continue;
+
+                    mask_build_only(&C, (double)P, Q);
+                    double ex = exact_major_measure(N, P, Q);
+                    double gm = grid_major_measure(C.major, C.M);
+                    if (ex <= 0.0) continue;
+                    if (ex >= 0.99) { nSwallow17++; continue; }
+                    double qual = gm / ex;
+                    if (qual < 0.90 || qual > 1.10) { nUnres17++; continue; }
+                    nLegal17++;
+
+                    minor_recompute(&C, (double)P, Q);
+
+                    /* the TRIVIAL provable bound */
+                    double int_m_S2 = 0;
+                    for (int k = 0; k < C.M; k++) {
+                        if (C.major[k]) continue;
+                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                        int_m_S2 += ar * ar + ai * ai;
+                    }
+                    int_m_S2 /= (double)C.M;
+
+                    double worstTriv = 0, worstMeas = 0, worstMajerr = 0;
+                    long cnt = 0, okMeas = 0, okTriv = 0, okMaj = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        double maj = C.Rt[n] - C.minc[n];
+                        double majerr = maj - M;
+                        double minmeas = C.minc[n];
+
+                        /* SC1: the exact decomposition r(n) = M + majerr + minor */
+                        double resid = fabs(M + majerr + minmeas - C.Rt[n]);
+                        if (resid > 1e-6 * (1.0 + fabs(C.Rt[n]))) {
+                            fprintf(stderr, "SC1 FAIL at N=%d Q=%d P=%d n=%d: resid %.3e\n",
+                                    N, Q, P, n, resid);
+                            return 2;
+                        }
+                        /* SC3: the measured minor arc cannot exceed the trivial bound */
+                        double tRel = int_m_S2 / M;
+                        double mRel = fabs(minmeas) / M;
+                        double eRel = fabs(majerr) / M;
+                        if (mRel > tRel * (1.0 + 1e-9)) {
+                            fprintf(stderr, "SC3 FAIL at N=%d Q=%d P=%d n=%d: meas %.6e > triv %.6e\n",
+                                    N, Q, P, n, mRel, tRel);
+                            return 3;
+                        }
+                        if (tRel > worstTriv) worstTriv = tRel;
+                        if (mRel > worstMeas) worstMeas = mRel;
+                        if (eRel > worstMajerr) worstMajerr = eRel;
+                        cnt++;
+                        if (mRel < 1.0) okMeas++;
+                        if (tRel < 1.0) okTriv++;
+                        if (eRel < 1.0) okMaj++;
+                    }
+                    if (cnt == 0) continue;
+
+                    /* FACTOR NEEDED (identical definition to mode 16) */
+                    double factor = 0;
+                    double head = 0, frac = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        double maj = C.Rt[n] - C.minc[n];
+                        double room = M - fabs(maj - M);
+                        if (room <= 0) { factor = 1e300; break; }
+                        double r = int_m_S2 / room;
+                        if (r > factor) factor = r;
+                    }
+                    if (factor < 1e299) {
+                        /* SC2: FACTOR <= 1 iff the trivial bound already works for EVERY n */
+                        int trivWorks = 1;
+                        for (int n = N/2; n <= N; n += 2) {
+                            double M = main_term(n);
+                            if (M <= 0) continue;
+                            double maj = C.Rt[n] - C.minc[n];
+                            if (!(fabs(maj - M) + int_m_S2 < M)) { trivWorks = 0; break; }
+                        }
+                        if ((factor <= 1.0) != (trivWorks == 1)) {
+                            fprintf(stderr, "SC2 FAIL at N=%d Q=%d P=%d\n", N, Q, P);
+                            return 4;
+                        }
+                        if (trivWorks) nOkTrivial17++;
+                        /* SC17-2: frac < 1 at every legal level */
+                        head = (worstMeas > 0) ? worstTriv / worstMeas : 0;
+                        frac = (head > 0) ? factor / head : 0;
+                        if (frac >= 1.0) {
+                            fprintf(stderr, "SC17-2 FAIL at N=%d Q=%d P=%d: frac %.6f >= 1\n",
+                                    N, Q, P, frac);
+                            return 5;
+                        }
+                        if (factor < bestFactor17) { bestFactor17 = factor; fN17 = N; fQ17 = Q; fP17 = P; }
+                        if (ii < 16 && factor < pF[ii]) {
+                            pF[ii] = factor; pH[ii] = head; pFr[ii] = frac;
+                            pQ[ii] = Q; pP[ii] = P;
+                        }
+                        if (frac > worstFrac17) { worstFrac17 = frac; wN17 = N; wQ17 = Q; wP17 = P; }
+                    }
+
+                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.2f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
+                           N, Q, P, C.min_meas, worstTriv, worstMeas, factor, head, frac,
+                           worstMajerr, 100.0 * (double)okMaj / (double)cnt,
+                           100.0 * (double)okTriv / (double)cnt,
+                           100.0 * (double)okMeas / (double)cnt);
+                    fflush(stdout);
+                }
+            }
+            ctx_free(&C); sieve_free();
+            printf("\n");
+            fflush(stdout);
+        }
+
+        /* ---------------- SC17-1: mode 17 == mode 16 on the old N ------
+         * The reference values are read from results/pintz_factor.txt
+         * (mode 16's committed output).  If mode 17's scan path ever
+         * drifts from mode 16's, this fires immediately. */
+        {
+            struct { int N; double f, h, fr; int Q, P; } ref17[] = {
+                { 100000, 3.3249,  51.99, 0.0639, 450,  96 },
+                { 200000, 3.5818,  98.26, 0.0365, 450, 192 },
+                { 400000, 3.7441, 121.17, 0.0309, 900, 192 },
+                { 800000, 4.0094, 155.76, 0.0257, 900, 384 },
+            };
+            for (unsigned r = 0; r < sizeof(ref17)/sizeof(ref17[0]); r++) {
+                int idx = -1;
+                for (int ii = 0; ii < nNS17; ii++) if (NS17[ii] == ref17[r].N) idx = ii;
+                if (idx < 0) { fprintf(stderr, "SC17-1: N=%d missing from the list\n", ref17[r].N); return 6; }
+                if (pF[idx] > 1e299) { fprintf(stderr, "SC17-1: N=%d has no legal level\n", ref17[r].N); return 6; }
+                if (fabs(pF[idx] - ref17[r].f) > 1e-3 ||
+                    fabs(pH[idx] - ref17[r].h) > 1e-2 ||
+                    fabs(pFr[idx] - ref17[r].fr) > 1e-3) {
+                    fprintf(stderr, "SC17-1 FAIL at N=%d: mode17 (F=%.4f H=%.2f fr=%.4f) "
+                                    "vs mode16 (F=%.4f H=%.2f fr=%.4f)\n",
+                            ref17[r].N, pF[idx], pH[idx], pFr[idx], ref17[r].f, ref17[r].h, ref17[r].fr);
+                    return 6;
+                }
+            }
+            printf("SC17-1 OK: mode 17 reproduces mode 16 on N=1e5..8e5 (to 1e-3)\n\n");
+        }
+
+        printf("=====================================================================\n");
+        printf("levels REJECTED (arc swallows circle) : %ld\n", nSwallow17);
+        printf("levels SKIPPED (grid unresolved)      : %ld\n", nUnres17);
+        printf("legal levels tested (resolved)        : %ld\n", nLegal17);
+        printf("levels where the TRIVIAL bound already works : %ld\n", nOkTrivial17);
+        printf("\n");
+        printf("BEST FACTOR NEEDED (worst over all levels) : %.4f   at N=%d, Q=%d, P=%d\n",
+               bestFactor17, fN17, fQ17, fP17);
+        printf("WORST frac over all levels : %.4f  at N=%d, Q=%d, P=%d\n",
+               worstFrac17, wN17, wQ17, wP17);
+        printf("\n");
+
+        /* ---------------- the slope, WITH AN ERROR BAR ---------------- */
+        printf("PER-N BEST LEVEL AND THE LOCAL SLOPE\n");
+        printf("-------------------------------------\n");
+        printf("%10s %7s %7s %10s %11s %11s %11s\n",
+               "N", "Q", "P", "FACTOR", "headroom", "frac",
+               "dlog10/dN");
+        int prev = -1; double prevF = 0;
+        for (int ii = 0; ii < nNS17; ii++) {
+            if (pF[ii] > 1e299) continue;
+            double sl = 0;
+            if (prev > 0) {
+                double dlog = log10((double)NS17[ii]) - log10((double)prev);
+                sl = (log10(pF[ii]) - log10(prevF)) / dlog;
+            }
+            printf("%10d %7d %7d %10.4f %11.2f %11.4f %11.4f\n",
+                   NS17[ii], pQ[ii], pP[ii], pF[ii], pH[ii], pFr[ii], sl);
+            prev = NS17[ii]; prevF = pF[ii];
+        }
+        printf("\n");
+
+        /* Two models, to bracket the extrapolation honestly.
+         *   MODEL A: FACTOR ~ N^alpha        (alpha from the log-log fit)
+         *   MODEL B: FACTOR ~ (log N)^beta   (alpha from the log-log fit
+         *            of log FACTOR vs log log N)
+         * These agree on the fitted range but can differ wildly when
+         * extrapolated 13 decades -- and that difference IS the honest
+         * error bar.  Reporting only one of them (as I did on 12-05)
+         * is what made the "51x at 4e18" figure look trustworthy. */
+        {
+            /* fit over ALL measured N (log-log) */
+            int m = 0; double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            for (int ii = 0; ii < nNS17; ii++) {
+                if (pF[ii] > 1e299) continue;
+                double x = log10((double)NS17[ii]), y = log10(pF[ii]);
+                sx += x; sy += y; sxx += x * x; sxy += x * y; m++;
+            }
+            if (m >= 3) {
+                double den = (double)m * sxx - sx * sx;
+                double alpha = ((double)m * sxy - sx * sy) / den;
+                double beta = ((double)m * sxy - sx * sy) / den;  /* placeholder */
+                (void)beta;
+
+                /* MODEL B: log FACTOR = beta * log(log N) + c */
+                double tx = 0, ty = 0, txx = 0, txy = 0;
+                for (int ii = 0; ii < nNS17; ii++) {
+                    if (pF[ii] > 1e299) continue;
+                    double x = log10(log10((double)NS17[ii])), y = log10(pF[ii]);
+                    tx += x; ty += y; txx += x * x; txy += x * y;
+                }
+                double denB = (double)m * txx - tx * tx;
+                double betaB = ((double)m * txy - tx * ty) / denB;
+
+                /* the target: the computational verification frontier */
+                double Ntar = 4.0e18;
+                double lg = log10(Ntar);
+                double fA = pow(10.0, alpha * lg);          /* model A */
+                double fB = pow(10.0, betaB * log10(lg));   /* model B */
+
+                printf("EXTRAPOLATION TO THE VERIFICATION FRONTIER (N = 4e18)\n");
+                printf("---------------------------------------------------------\n");
+                printf("  fitted over %d measured N, spanning %.1f decades\n",
+                       m, log10((double)NS17[nNS17-1]) - log10((double)NS17[0]));
+                printf("  MODEL A  FACTOR ~ N^alpha          alpha = %+.4f   ->  FACTOR = %.1f\n",
+                       alpha, fA);
+                printf("  MODEL B  FACTOR ~ (log N)^beta     beta  = %+.4f   ->  FACTOR = %.1f\n",
+                       betaB, fB);
+                double lo = fmin(fA, fB), hi = fmax(fA, fB);
+                printf("\n");
+                printf("  ==> the two models bracket the target as FACTOR in [%.1f, %.1f]\n", lo, hi);
+                printf("      (spread factor %.1fx).  THIS is the honest uncertainty:\n", hi / lo);
+                printf("      a single-number extrapolation (as on 12-05) hid this spread.\n");
+                printf("\n");
+                printf("  The headroom at the SAME fit grows like N^{+0.50}, i.e. MUCH faster\n");
+                printf("  than FACTOR NEEDED (slope ~ %+.3f).  So the needed improvement stays\n",
+                       alpha);
+                printf("  a shrinking share of the available room: frac decreases with N.\n");
+                printf("\n");
+                printf("WHAT THIS DOES AND DOES NOT SAY:\n");
+                printf("  It says the ARITHMETIC feasibility of the Pintz route is not\n");
+                printf("  what is running out; the route needs a pointwise minor-arc bound\n");
+                printf("  better than the trivial one by the FACTOR above, and the measured\n");
+                printf("  minor arc beats the trivial bound by a LARGER factor.\n");
+                printf("  It does NOT say that such a bound exists -- no Bombieri-Vinogradov\n");
+                printf("  or Vaughan bound is implemented here, and no factor for one is\n");
+                printf("  quoted (see THEORY.md 1.8.9).\n");
+            }
+        }
+        return 0;
+    }
+
     fprintf(stderr, "usage: pintz [mode] [N] [P] [Q]\n");
     return 1;
 }

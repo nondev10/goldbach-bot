@@ -356,7 +356,7 @@ Helfgott 的三篇构成一条独特的线：他把"奇偶障碍"**从筛法的�
 
 **依据**：GM–T (arXiv:`2207.08805`) 的第 ③ 项主料 —— "a generalisation of the circle method arguments of Montgomery and Vaughan that **incorporates sieve weights**"。这与本项目 mode 8/10/11 的 $\int_{\mathfrak m}|S|^2$ 是**同一个对象**。
 
-**为什么排第一**：本项目 mode 16 已把缺口测成一个**可证伪的数字** —— 需要把平凡界改进 **3.3–4.0 倍**（$N=10^5\to8\times10^5$，slope +0.087）。同时测出可获得的 headroom 是 **52–156 倍**（slope +0.505），且所需份额 $\text{frac}$ 以 $N^{-0.42}$ 缩小。**这把"路线死没死"变成了"还差多少"。**
+**为什么排第一**：本项目 mode 16/17 已把缺口测成一个**可证伪的数字** —— 需要把平凡界改进 **3.3–5.3 倍**（$N=10^5\to6.4\times10^6$；2026-12-12 更新：旧版只到 $8\times10^5$、斜率 +0.087，现已推到 7 个点、1.8 个数量级、斜率 **+0.111**，外推到验证前沿 $N\sim4\times10^{18}$ 是 **$[78,116]$**）。同时测出可获得的 headroom 是 **52–443 倍**（slope +0.505），且所需份额 $\text{frac}$ 以 $N^{-0.42}$ 缩小。**这把"路线死没死"变成了"还差多少"。**
 
 **要做什么**：
 1. 实现带 Selberg 权重的 minor arc 积分 $\int_{\mathfrak m}|S_\lambda|^2$（权重 $\lambda_d$ 由本项目 `src/parity.c` 的剖面过滤器给出）；

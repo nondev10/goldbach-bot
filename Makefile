@@ -14,6 +14,7 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         run-pintz-twotier run-pintz-twotier-legal run-pintz-trivial run-pintz-e2e \
         run-pintz-worstcase run-pintz-singular run-pintz-resolution run-pintz-bugdemo \
         run-pintz-margin run-pintz-frontier run-pintz-factor \
+        run-pintz-slope \
         run-paritybreak run-paritybreak-m1 run-paritybreak-m2 run-paritybreak-m3 \
         run-paritybreak-m4
 
@@ -183,6 +184,10 @@ run-pintz-frontier: $(BUILD)/pintz
 run-pintz-factor: $(BUILD)/pintz
 	./$(BUILD)/pintz 16 > results/pintz_factor.txt 2>&1
 	@tail -16 results/pintz_factor.txt
+
+run-pintz-slope: $(BUILD)/pintz
+	./$(BUILD)/pintz 17 > results/pintz_factor_slope.txt 2>&1
+	@tail -30 results/pintz_factor_slope.txt
 
 # --- parity barrier (bypassing it) -------------------------------------
 run-paritybreak: $(BUILD)/paritybreak

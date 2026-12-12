@@ -86,7 +86,7 @@ $$\text{分布水平}\ \theta \ \Longrightarrow\ \text{可用筛深度}\ z\le x^
 
 | 排序 | 架构 | 文献依据 | 深度判定 | 对接 | **下一步要建/测什么** |
 |---|---|---|---|---|---|
-| **1** | **带筛权重的圆法界** | Grimmelt–Teräväinen `2207.08805` 的主料③ | [DEFERS ONLY] | (a)(b) | 实现带 Selberg 权重的 $\int_{\mathfrak m}\|S_\lambda\|^2$，与 mode 16 的 `FACTOR NEEDED`（**3.3–4.0 倍**）逐位对照；**断言**：新界必须 $\ge$ 平凡界 且 $\le$ 平凡界 |
+| **1** | **带筛权重的圆法界** | Grimmelt–Teräväinen `2207.08805` 的主料③ | [DEFERS ONLY] | (a)(b) | 实现带 Selberg 权重的 $\int_{\mathfrak m}\|S_\lambda\|^2$，与 mode 16/17 的 `FACTOR NEEDED`（**3.3–5.3 倍**，$N=10^5\to6.4\times10^6$；验证前沿处 **$[78,116]$**）逐位对照；**断言**：新界必须 $\ge$ 平凡界 且 $\le$ 平凡界 |
 | **2** | **Pierce 展开 + 扭结 Fourier 系数** | Mangerel `2412.17199` | [ESCAPES]（换目标） | **(c)** | 编码 Pierce 展开；测 $\widehat{1_{\text{rough}\cap\lambda=-1}}(\alpha)$ 随 $z:x^{1/3}\to x^{1/2}$ 的**衰减曲线**。文献需 GRH，**本项目可给无条件数** |
 | **3** | **切换原理的逆向工程** | Chen / Wu `0705.1652` / Li `2405.05727` | [DEFERS ONLY] | (b) | 实现一次**真实切换**，测残余 $P_2$ 比例随深度的变化；找**失效点** = 深度不相容的筛法版本 |
 | **4** | **分布水平接进筛权重** | Lichtman `2109.02851` / Polymath `1407.4897` | [DEFERS ONLY] | (b) | 用强分解权重测主弧余量条件如何随 $\theta$ 改善；**给出"要把 $z$ 推到 $x^{1/2}$ 需 $\theta$ 到多少"的定量答案**（$\theta=1$） |
