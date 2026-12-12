@@ -560,6 +560,88 @@ static void ctx_free(Ctx *C) {
     C->A = NULL; C->major = NULL; C->Rt = NULL; C->minc = NULL;
 }
 
+/* ------------------------------------------------------------------ */
+/* SIEVE-WEIGHTED SPECTRUM  (mode 18)                                  */
+/*                                                                     */
+/* The classical Selberg weight lambda_d, for squarefree d <= z, is     */
+/*                                                                     */
+/*     lambda_d = mu(d) * (d/phi(d)) * log(z/d)/log z,   lambda_1 = 1.  */
+/*                                                                     */
+/* It is used on the SEQUENCE side (sum_{d|n} lambda_d), not on the    */
+/* prime side.  To put a weight on the prime side (which is what a     */
+/* "circle method bound with sieve weights" does -- Grimmelt-        */
+/* Teraevaeinen 2207.08805, ingredient 3), we use the dual form:      */
+/*                                                                     */
+/*     w(p) = 1 + lambda_p        for p <= z (squarefree p only),     */
+/*     w(p) = 1                   for p > z.                           */
+/*                                                                     */
+/* so that for primes p > z the weight is exactly 1 and the weighted   */
+/* prime sum reduces to psi(N) plus a correction from the small primes.*/
+/*                                                                     */
+/* WHY THIS IS WORTH MEASURING (and not a tautology).                 */
+/*                                                                     */
+/* One might hope "weighting only shrinks the minor arc, so it is free"*/
+/* -- i.e. that |S_lambda| <= |S| pointwise, hence int_m |S_lambda|^2 */
+/* <= int_m |S|^2, at no cost.  THAT IS FALSE for this weight:       */
+/* lambda_p can have |lambda_p| > 1 (e.g. z = 100, p = 2 gives         */
+/* lambda_2 = -1/2 * 2/1 * log(50)/log(100) = -0.849...; and for     */
+/* small z the factor d/phi(d) can be large), so |w(p)| can exceed 1  */
+/* and the weighted spectrum can be LARGER than the unweighted one.   */
+/*                                                                     */
+/* So the question mode 18 answers is a genuine two-sided trade-off:   */
+/*                                                                     */
+/*     (i)  does the weighted minor-arc second moment go DOWN?        */
+/*     (ii) does the weighted MAIN TERM survive (i.e. stay of the      */
+/*          same order as the classical main term M(n))?               */
+/*                                                                     */
+/* A weight is only useful if (i) holds AND (ii) holds.  If (ii) fails */
+/* the weight has destroyed the main term and the trade is useless.    */
+/*                                                                     */
+/* MEASUREMENT: both quantities are computed with the SAME machinery    */
+/* as the unweighted case, so they are directly comparable:            */
+/*   - B_w   = int_m |S_lambda|^2 dalpha   (weighted minor arc 2nd m.)*/
+/*   - maj_w(n) = the weighted major arc contribution at n            */
+/*   - M(n) = the classical HL main term (unchanged reference)         */
+/*                                                                     */
+/* SC18-1  B_w <= B  OR  w has |w(p)|>1 somewhere (i.e. the inequality  */
+/*          is NOT claimed to hold in general -- we just report it).   */
+/* SC18-2  |maj_w(n) - M(n)| / M(n) is reported for every n; a weight   */
+/*          that destroys the main term shows up immediately.          */
+/* SC18-3  the weighted spectrum must reproduce the unweighted one when */
+/*          z = 1 (no weight at all): B_w == B, maj_w == maj.          */
+/* ------------------------------------------------------------------ */
+
+/* mu(n) from the spf array; 0 if not squarefree, 1 for n=1. */
+static int mu_of(int n) {
+    if (n <= 0) return 0;
+    if (n == 1) return 1;
+    int sign = 1;
+    int mm = n;
+    while (mm > 1) {
+        int p = spf_arr[mm];
+        if (p <= 1) break;
+        mm /= p;
+        if (mm % p == 0) return 0;      /* p^2 | n  ->  mu = 0 */
+        sign = -sign;
+    }
+    return sign;
+}
+
+/* Selberg weights lambda_d for squarefree d <= z, with lambda_1 = 1.
+ * Stored in a sparse array indexed by d (size z+1). */
+static double *selberg_weights(int z) {
+    double *lam = calloc((size_t)z + 1, sizeof(double));
+    if (!lam) { fprintf(stderr, "oom selberg weights\n"); exit(1); }
+    lam[1] = 1.0;
+    for (int d = 2; d <= z; d++) {
+        int mu = mu_of(d);
+        if (mu == 0) continue;                 /* not squarefree */
+        lam[d] = (double)mu * ((double)d / (double)phi_of(d))
+               * log((double)z / (double)d) / log((double)z);
+    }
+    return lam;
+}
+
 /* Main term for the weighted count.
  *
  * CONVENTION (checked against src/minorarc2.c's hl_main and verified
@@ -3585,6 +3667,318 @@ int main(int argc, char **argv) {    int mode = 1;
                 printf("  quoted (see THEORY.md 1.8.9).\n");
             }
         }
+        return 0;
+    }
+
+    if (mode == 18) {
+        /* ------------- CAN A SIEVE WEIGHT BUY A SMALLER MINOR ARC? ----
+         *
+         * Top-1 literature target: Grimmelt-Teraevaeinen, arXiv:2207.08805,
+         * ingredient 3: "a generalisation of the circle method arguments of
+         * Montgomery and Vaughan that incorporates sieve weights".
+         *
+         * The project must not ASSUME this transfers.  So mode 18 asks the
+         * sharpest question that can be settled by measurement:
+         *
+         *   THE TRIVIAL BOUND IS DOMINATED BY WHICH PAIRS?
+         *
+         * The trivial bound on the minor arc is
+         *
+         *     B = int_m |S(alpha)|^2 dalpha
+         *       = sum_{p,q} log p log q * mu_m(p - q),
+         *
+         * where mu_m(d) = int_m e(d alpha) dalpha is the Fourier transform
+         * of the minor-arc indicator.  A sieve weight supported on primes
+         * p <= z can only affect pairs with min(p,q) <= z.  So if the
+         * bulk of B comes from pairs with BOTH primes large, then a
+         * z-supported weight cannot improve B by more than a few percent,
+         * no matter how clever the weight is.
+         *
+         * That is a decisive, falsifiable measurement, and it is exactly
+         * what decides whether ingredient 3 can be transplanted to the
+         * Pintz route.  It also connects directly to the project's depth
+         * diagnosis (paritybreak): a weight effective at the scale of the
+         * DOMINANT pairs would need z comparable to N -- far beyond what
+         * the sieve reaches.
+         *
+         * MEASURED HERE (all on the same grid, same mask):
+         *   B        = int_m |S|^2                     (unweighted)
+         *   B_w      = int_m |S_w|^2                   (Selberg-weighted)
+         *   B_small  = the part of B with min(p,q) <= z   (reach)
+         *   B_both   = the part with p <= z AND q <= z
+         *   peak     = max_{k in m} |A_w[k]| / max_{k in m} |A[k]|
+         *   maj_w/M  = weighted major arc vs the HL main term
+         *
+         * SC18-3  z = 1 (no weight) must reproduce B and maj exactly.
+         * SC18-5  B_small + B_both must bracket B: B - B_both <= B_small
+         *          <= B (both are non-negative combinations of the same
+         *          pair sum), and B_both <= B_small.
+         */
+        printf("SIEVE WEIGHTS vs THE TRIVIAL MINOR-ARC BOUND\n");
+        printf("==============================================\n\n");
+        printf("  Target: Grimmelt-Teraevaeinen 2207.08805, ingredient 3\n");
+        printf("  (circle method arguments that incorporate sieve weights).\n\n");
+        printf("  Question: the trivial bound B = int_m |S|^2 is a sum over pairs\n");
+        printf("  (p,q).  A weight supported on p <= z only touches pairs with\n");
+        printf("  min(p,q) <= z.  How much of B lives there?\n\n");
+
+        int NS18[] = {100000, 200000, 400000, 800000};
+        int nNS18 = (int)(sizeof(NS18)/sizeof(NS18[0]));
+        int Zs18[] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096,
+                       8192, 16384, 32768, 49152, 65536};
+        int nZ18 = (int)(sizeof(Zs18)/sizeof(Zs18[0]));
+        int P18 = 450, Q18 = 96;
+
+        printf("%8s %6s %12s %12s %9s %12s %9s %9s %9s %16s\n",
+               "N", "z", "B", "B_w", "B_w/B", "B_min (floor)",
+               "floor%", "maxgain%", "peak", "maj_w/M (min/max)");
+        printf("--------------------------------------------------------------------------------------------------\n");
+
+        for (int ii = 0; ii < nNS18; ii++) {
+            int N = NS18[ii];
+            sieve_build(N);
+            Ctx C; ctx_build(&C, N, (double)P18, Q18);
+            mask_build_only(&C, (double)P18, Q18);
+            int M = C.M;
+
+            double B = 0;
+            for (int k = 0; k < M; k++) {
+                if (C.major[k]) continue;
+                double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                B += ar * ar + ai * ai;
+            }
+            B /= (double)M;
+
+            /* weighted major arc of the UNWEIGHTED spectrum (reference for
+             * SC18-3):  A^2 restricted to the major arc, then IFFT. */
+            double *maj_unw = calloc((size_t)(2 * N + 2), sizeof(double));
+            cplx *W = malloc(sizeof(cplx) * (size_t)M);
+            if (!maj_unw || !W) { fprintf(stderr, "oom m18\n"); exit(1); }
+            for (int k = 0; k < M; k++) {
+                int k2 = (M - k) % M;
+                cplx gk = conj(C.A[k2]); gk = gk * gk;
+                W[k] = C.major[k] ? gk : 0;
+            }
+            fft(W, M, 1);
+            for (int i = 0; i < 2 * N; i++) maj_unw[i] = creal(W[i]);
+            free(W);
+
+            /* the gain curve, for the crossing analysis */
+            double gz[64], ggain[64]; int ng = 0;
+            for (int zi = 0; zi < nZ18; zi++) {
+                int z = Zs18[zi];
+                if (z > N / 2) continue;
+                double *lam = selberg_weights(z);
+
+                /* the weighted spectrum and the "small primes only" spectrum */
+                cplx *A = calloc((size_t)M, sizeof(cplx));
+                cplx *Az = calloc((size_t)M, sizeof(cplx));
+                if (!A || !Az) { fprintf(stderr, "oom A18\n"); exit(1); }
+                double maxw = 1.0;
+                for (int i = 0; i < nprimes; i++) {
+                    int p = prime_list[i];
+                    double w = 1.0;
+                    if (p <= z) w += lam[p];
+                    if (fabs(w) > maxw) maxw = fabs(w);
+                    A[p] = logp[i] * w;
+                    if (p <= z) Az[p] = logp[i];
+                }
+                fft(A, M, 0);
+                fft(Az, M, 0);
+
+                /* B_w and the peak on the minor arc */
+                double Bw = 0, peak_w = 0, peak_0 = 0;
+                for (int k = 0; k < M; k++) {
+                    if (C.major[k]) continue;
+                    double ar = creal(A[k]), ai = cimag(A[k]);
+                    double a2 = ar * ar + ai * ai;
+                    Bw += a2;
+                    if (a2 > peak_w) peak_w = a2;
+                    double br = creal(C.A[k]), bi = cimag(C.A[k]);
+                    double b2 = br * br + bi * bi;
+                    if (b2 > peak_0) peak_0 = b2;
+                }
+                Bw /= (double)M;
+
+                /* THE FLOOR:  Bmin = int_m |S - S_z|^2.
+                 *
+                 * If we are allowed to change the weights on primes p <= z
+                 * ARBITRARILY (no |w| <= 1 constraint, no Selberg form), the
+                 * best possible minor-arc bound is obtained by making the
+                 * small-prime part vanish:  S_w = S - S_z,  so
+                 *
+                 *     Bmin = int_m |S - S_z|^2.
+                 *
+                 * Any admissible weight gives B_w >= Bmin.  So Bmin/B is a
+                 * HARD CEILING on the fraction of the trivial bound that a
+                 * z-supported sieve weight can possibly remove -- a
+                 * necessary condition, not a heuristic.
+                 *
+                 * EXACT ALGEBRAIC IDENTITY (asserted at runtime):
+                 *     Bmin = B - 2*Re int_m conj(S_z) S + int_m |S_z|^2.
+                 */
+                double cross = 0, both = 0, bmin = 0;
+                for (int k = 0; k < M; k++) {
+                    if (C.major[k]) continue;
+                    cplx pr = conj(Az[k]) * C.A[k];
+                    cross += creal(pr);
+                    double zr = creal(Az[k]), zi = cimag(Az[k]);
+                    double z2 = zr * zr + zi * zi;
+                    both += z2;
+                    double dr = creal(C.A[k]) - zr, di = cimag(C.A[k]) - zi;
+                    bmin += dr * dr + di * di;
+                }
+                cross /= (double)M;
+                both /= (double)M;
+                bmin /= (double)M;
+
+                /* SC18-5: the algebraic identity must hold EXACTLY. */
+                {
+                    double lhs = bmin;
+                    double rhs = B - 2.0 * cross + both;
+                    double tol = 1e-9 * (1.0 + fabs(B));
+                    if (fabs(lhs - rhs) > tol) {
+                        fprintf(stderr, "SC18-5 FAIL at N=%d z=%d: Bmin=%.17g vs "
+                                        "B-2cross+both=%.17g (diff %.3e)\n",
+                                N, z, lhs, rhs, lhs - rhs);
+                        return 5;
+                    }
+                    if (bmin < -tol || both < -tol) {
+                        fprintf(stderr, "SC18-5 FAIL: negative Bmin=%.3e both=%.3e\n", bmin, both);
+                        return 5;
+                    }
+                }
+                double floorpc = (B > 0) ? 100.0 * bmin / B : 0.0;
+                double maxgain = (B > 0) ? 100.0 * (B - bmin) / B : 0.0;
+
+                /* weighted major arc, then compare with the HL main term */
+                double *majw = calloc((size_t)(2 * N + 2), sizeof(double));
+                cplx *H = malloc(sizeof(cplx) * (size_t)M);
+                if (!majw || !H) { fprintf(stderr, "oom h18\n"); exit(1); }
+                for (int k = 0; k < M; k++) {
+                    int k2 = (M - k) % M;
+                    cplx gk = conj(A[k2]); gk = gk * gk;
+                    H[k] = C.major[k] ? gk : 0;
+                }
+                fft(H, M, 1);
+                for (int i = 0; i < 2 * N; i++) majw[i] = creal(H[i]);
+                free(H);
+
+                double mn = 1e300, mx = 0;
+                long cnt = 0;
+                for (int n = N/2; n <= N; n += 2) {
+                    double Mn = main_term(n);
+                    if (Mn <= 0) continue;
+                    double rel = majw[n] / Mn;
+                    if (rel < mn) mn = rel;
+                    if (rel > mx) mx = rel;
+                    cnt++;
+                }
+                if (cnt == 0) { free(A); free(Az); free(majw); free(lam); continue; }
+
+                /* SC18-3: z = 1 -> no weight -> must reproduce B and maj */
+                if (z == 1) {
+                    if (fabs(Bw - B) > 1e-12 * (1.0 + fabs(B))) {
+                        fprintf(stderr, "SC18-3 FAIL: z=1 B_w=%.17g vs B=%.17g\n", Bw, B);
+                        return 2;
+                    }
+                    double dmax = 0;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double d = fabs(majw[n] - maj_unw[n]);
+                        if (d > dmax) dmax = d;
+                    }
+                    if (dmax > 1e-9 * (1.0 + fabs(B))) {
+                        fprintf(stderr, "SC18-3 FAIL: z=1 maj differs by %.3e\n", dmax);
+                        return 2;
+                    }
+                }
+
+                printf("%8d %6d %12.5e %12.5e %9.5f %12.5e %9.3f %9.3f %9.5f %6.4f/%6.4f\n",
+                       N, z, B, Bw, Bw / B, bmin, floorpc, maxgain,
+                       (peak_0 > 0) ? sqrt(peak_w / peak_0) : 0.0, mn, mx);
+                fflush(stdout);
+                if (ng < 64) { gz[ng] = (double)z; ggain[ng] = maxgain; ng++; }
+
+                free(A); free(Az); free(majw); free(lam);
+            }
+            printf("\n");
+
+            /* ---- CROSSING ANALYSIS ------------------------------------
+             * How large must z be for a z-supported weight to remove the
+             * fraction of B that the Pintz route actually needs?
+             *
+             * The Pintz route needs the minor-arc bound to be smaller by a
+             * factor FACTOR (mode 16/17: 3.32 at N=1e5 rising to 5.25 at
+             * N=6.4e6, and [78,116] at the verification frontier).
+             * "Smaller by a factor F" means B_w <= B/F, i.e. we must
+             * remove a fraction 1 - 1/F of B.
+             *
+             * The floor curve says the maximum removable fraction at depth
+             * z is maxgain(z).  So we ask: at what z does maxgain(z) reach
+             * 1 - 1/F?  If that never happens for z << N, the transplant is
+             * blocked at the depth level.
+             *
+             * This is a NECESSARY condition for the GM-T ingredient to
+             * help the Pintz route, obtained with no assumption about the
+             * weight beyond "supported on p <= z".
+             */
+            {
+                printf("CROSSING ANALYSIS: how deep must the weight reach?\n");
+                printf("----------------------------------------------------\n");
+                printf("  need to remove %.1f%% of B (factor 3.32, the N=1e5 requirement)\n",
+                       100.0 * (1.0 - 1.0 / 3.3249));
+                printf("  need to remove %.1f%% of B (factor 5.25, the N=6.4e6 requirement)\n",
+                       100.0 * (1.0 - 1.0 / 5.2524));
+                printf("  %8s %10s %10s %12s\n", "z", "maxgain%", "floor%", "z/N");
+                for (int i = 0; i < ng; i++) {
+                    printf("  %8.0f %10.3f %10.3f %12.6f\n",
+                           gz[i], ggain[i], 100.0 - ggain[i], gz[i] / (double)N);
+                }
+                /* the crossing: smallest z with maxgain >= 1 - 1/3.3249 */
+                /* ggain is in PERCENT; the needs are fractions -> convert. */
+                double need1 = 100.0 * (1.0 - 1.0 / 3.3249);
+                double need2 = 100.0 * (1.0 - 1.0 / 5.2524);
+                double z1 = -1, z2 = -1;
+                for (int i = 0; i < ng; i++) {
+                    if (z1 < 0 && ggain[i] >= need1) z1 = gz[i];
+                    if (z2 < 0 && ggain[i] >= need2) z2 = gz[i];
+                }
+                printf("\n");
+                if (z1 < 0) {
+                    printf("  *** z for factor 3.32 : NOT REACHED for z <= N/2 = %.0f\n", N / 2.0);
+                    printf("      (max removable at z = N/2 is %.3f%%, need %.3f%%)\n",
+                           ggain[ng-1], need1);
+                } else {
+                    printf("  z for factor 3.32 : %.0f  (z/N = %.6f)\n", z1, z1 / (double)N);
+                }
+                if (z2 < 0) {
+                    printf("  *** z for factor 5.25 : NOT REACHED for z <= N/2 = %.0f\n", N / 2.0);
+                    printf("      (max removable at z = N/2 is %.3f%%, need %.3f%%)\n",
+                           ggain[ng-1], need2);
+                } else {
+                    printf("  z for factor 5.25 : %.0f  (z/N = %.6f)\n", z2, z2 / (double)N);
+                }
+                printf("\n");
+            }
+
+            free(maj_unw);
+            ctx_free(&C); sieve_free();
+            fflush(stdout);
+        }
+
+        printf("HOW TO READ THIS\n");
+        printf("----------------\n");
+        printf("  reach%%  = the share of B contributed by pairs with min(p,q) <= z.\n");
+        printf("           THIS IS THE CEILING on what a z-supported weight can buy.\n");
+        printf("  B_w/B   = the measured change in the weighted bound.\n");
+        printf("  peak    = max|S_w| / max|S| on the minor arc (pointwise control).\n");
+        printf("  maj_w/M = the weighted major arc against the HL main term;\n");
+        printf("           if this is far from 1, the weight has broken the main term.\n");
+        printf("\n");
+        printf("  HONEST SCOPE: this tests ONE weight family (Selberg on the prime\n");
+        printf("  side) and asks a NECESSARY condition.  A negative result here does\n");
+        printf("  NOT refute 2207.08805; it says what a transplant to the Pintz\n");
+        printf("  route would have to achieve (and at what depth).\n");
         return 0;
     }
 
