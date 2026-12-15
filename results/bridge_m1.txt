@@ -1,0 +1,106 @@
+
+################################################################
+# bridge: dilation correlations, lambda vs Lambda
+# the Goldbach sum G(N) is the coordinate r = N-1
+# N list: 101 1009 10007 100003 1000003 10000019 
+################################################################
+  [CR-1] N=101      f=lambda    sum f^2 = 1.000000e+02   Parseval rel = 5.40e-16  OK (full)
+  [CR-1] N=101      f=Lambda    sum f^2 = 3.214926e+02   Parseval rel = 2.69e-15  OK (full)
+  [CR-1] N=101      f=Lambda*   sum f^2 = 3.090926e+02   Parseval rel = 3.03e-15  OK (full)
+  [CR-2] N=101       FFT vs direct, MAX ABS err: lam=2.56e-13 (tol 8.00e-07)  Lam=5.68e-13 (tol 2.57e-06)  LamS=6.82e-13 (tol 2.47e-06)  OK
+  [CR-3] N=101       L(N) = C_lambda(N-1) = -16.000000   (|L| < N-1 = 100 : yes)  3 paths OK
+  [CR-4] N=101       B_lambda(r) = lambda(r)*floor((N-1)/r)  and  B_Lambda(r) = 0 unless r is a prime power:  EXACT  OK
+  [CR-5] N=101       sum_r C_f(r) = (sum_u f(u))^2 :  lam rel=3.5e-14  Lam rel=2.1e-16  Lam* rel=2.6e-16  OK
+
+  ---- CR-6/CR-7: the deciding measurement ----
+  N          G(N)=C_L(N-1)  L(N)=C_l(N-1)     z_Lambda     z_lambda      share_L      share_l
+  ------------------------------------------------------------------------------------------------------
+  101            11.347691     -16.000000     0.012009    -0.065328     0.000144     0.004250
+     z     = Goldbach coordinate / RMS of the other 99 coordinates
+     share = C_f(N-1)^2 / sum_r C_f(r)^2  (random phase would give 1.000e-02)
+     #zero = number of Lambda coordinates that are exactly 0: 0 of 100
+
+  [CR-1] N=1009     f=lambda    sum f^2 = 1.008000e+03   Parseval rel = 1.83e-15  OK (full)
+  [CR-1] N=1009     f=Lambda    sum f^2 = 5.774176e+03   Parseval rel = 2.96e-14  OK (full)
+  [CR-1] N=1009     f=Lambda*   sum f^2 = 5.686966e+03   Parseval rel = 2.92e-14  OK (full)
+  [CR-2] N=1009      FFT vs direct, MAX ABS err: lam=4.08e-12 (tol 1.11e-05)  Lam=1.61e-11 (tol 6.35e-05)  LamS=1.55e-11 (tol 6.26e-05)  OK
+  [CR-3] N=1009      L(N) = C_lambda(N-1) = -40.000000   (|L| < N-1 = 1008 : yes)  3 paths OK
+  [CR-4] N=1009      B_lambda(r) = lambda(r)*floor((N-1)/r)  and  B_Lambda(r) = 0 unless r is a prime power:  EXACT  OK
+  [CR-5] N=1009      sum_r C_f(r) = (sum_u f(u))^2 :  lam rel=1.3e-15  Lam rel=3.9e-15  Lam* rel=5.2e-15  OK
+
+  ---- CR-6/CR-7: the deciding measurement ----
+  N          G(N)=C_L(N-1)  L(N)=C_l(N-1)     z_Lambda     z_lambda      share_L      share_l
+  ------------------------------------------------------------------------------------------------------
+  1009           18.944467     -40.000000     0.000594    -0.012428     0.000000     0.000154
+     z     = Goldbach coordinate / RMS of the other 1007 coordinates
+     share = C_f(N-1)^2 / sum_r C_f(r)^2  (random phase would give 9.921e-04)
+     #zero = number of Lambda coordinates that are exactly 0: 0 of 1008
+
+  [CR-1] N=10007    f=lambda    sum f^2 = 1.000600e+04   Parseval rel = 1.32e-14  OK (full)
+  [CR-1] N=10007    f=Lambda    sum f^2 = 8.176537e+04   Parseval rel = 3.74e-14  OK (full)
+  [CR-1] N=10007    f=Lambda*   sum f^2 = 8.139938e+04   Parseval rel = 3.63e-14  OK (full)
+  [CR-2] N=10007     FFT vs direct, MAX ABS err: lam=4.77e-09 (tol 1.50e-04)  Lam=3.85e-08 (tol 1.23e-03)  LamS=3.85e-08 (tol 1.22e-03)  OK
+  [CR-3] N=10007     L(N) = C_lambda(N-1) = +46.000000   (|L| < N-1 = 10006 : yes)  3 paths OK
+  [CR-4] N=10007     B_lambda(r) = lambda(r)*floor((N-1)/r)  and  B_Lambda(r) = 0 unless r is a prime power:  EXACT  OK
+  [CR-5] N=10007     sum_r C_f(r) = (sum_u f(u))^2 :  lam rel=2.0e-13  Lam rel=2.4e-13  Lam* rel=2.3e-13  OK
+
+  ---- CR-6/CR-7: the deciding measurement ----
+  N          G(N)=C_L(N-1)  L(N)=C_l(N-1)     z_Lambda     z_lambda      share_L      share_l
+  ------------------------------------------------------------------------------------------------------
+  10007          -0.000000      46.000000    -0.000000     0.001480     0.000000     0.000002
+     z     = Goldbach coordinate / RMS of the other 10005 coordinates
+     share = C_f(N-1)^2 / sum_r C_f(r)^2  (random phase would give 9.994e-05)
+     #zero = number of Lambda coordinates that are exactly 0: 0 of 10006
+
+  [CR-1] N=100003   f=lambda    sum f^2 = 1.000020e+05   Parseval rel = 1.41e-01  (64 samples)
+  [CR-1] N=100003   f=Lambda    sum f^2 = 1.050021e+06   Parseval rel = 1.48e+02  (64 samples)
+  [CR-1] N=100003   f=Lambda*   sum f^2 = 1.048436e+06   Parseval rel = 1.47e+02  (64 samples)
+  [CR-2] N=100003    FFT vs direct, MAX ABS err: lam=1.20e-07 (tol 1.80e-03)  Lam=1.23e-06 (tol 1.89e-02)  LamS=1.23e-06 (tol 1.89e-02)  OK
+  [CR-3] N=100003    L(N) = C_lambda(N-1) = -1174.000000   (|L| < N-1 = 100002 : yes)  3 paths OK
+  [CR-4] N=100003    B_lambda(r) = lambda(r)*floor((N-1)/r)  and  B_Lambda(r) = 0 unless r is a prime power:  EXACT  OK
+  [CR-5] N=100003    sum_r C_f(r) = (sum_u f(u))^2 :  lam rel=3.1e-12  Lam rel=8.9e-14  Lam* rel=9.3e-14  OK
+
+  ---- CR-6/CR-7: the deciding measurement ----
+  N          G(N)=C_L(N-1)  L(N)=C_l(N-1)     z_Lambda     z_lambda      share_L      share_l
+  ------------------------------------------------------------------------------------------------------
+  100003         31.801763   -1174.000000     0.000001    -0.002962     0.000000     0.000009
+     z     = Goldbach coordinate / RMS of the other 100001 coordinates
+     share = C_f(N-1)^2 / sum_r C_f(r)^2  (random phase would give 1.000e-05)
+     #zero = number of Lambda coordinates that are exactly 0: 0 of 100002
+
+  [CR-1] N=1000003  f=lambda    sum f^2 = 1.000002e+06   Parseval rel = 9.92e-04  (64 samples)
+  [CR-1] N=1000003  f=Lambda    sum f^2 = 1.280299e+07   Parseval rel = 1.22e+03  (64 samples)
+  [CR-1] N=1000003  f=Lambda*   sum f^2 = 1.279687e+07   Parseval rel = 1.22e+03  (64 samples)
+  [CR-2] N=1000003   FFT vs direct, MAX ABS err: lam=1.30e-05 (tol 2.10e-02)  Lam=1.61e-04 (tol 2.69e-01)  LamS=1.61e-04 (tol 2.69e-01)  OK
+  [CR-3] N=1000003   L(N) = C_lambda(N-1) = +1698.000000   (|L| < N-1 = 1000002 : yes)  3 paths OK
+  [CR-4] N=1000003   B_lambda(r) = lambda(r)*floor((N-1)/r)  and  B_Lambda(r) = 0 unless r is a prime power:  EXACT  OK
+  [CR-5] N=1000003   sum_r C_f(r) = (sum_u f(u))^2 :  lam rel=2.1e-11  Lam rel=1.5e-12  Lam* rel=1.5e-12  OK
+
+  ---- CR-6/CR-7: the deciding measurement ----
+  N          G(N)=C_L(N-1)  L(N)=C_l(N-1)     z_Lambda     z_lambda      share_L      share_l
+  ------------------------------------------------------------------------------------------------------
+  1000003        38.292646    1698.000000     0.000000     0.000423     0.000000     0.000000
+     z     = Goldbach coordinate / RMS of the other 1000001 coordinates
+     share = C_f(N-1)^2 / sum_r C_f(r)^2  (random phase would give 1.000e-06)
+     #zero = number of Lambda coordinates that are exactly 0: 0 of 1000002
+
+  [CR-1] N=10000019 f=lambda    sum f^2 = 1.000002e+07   Parseval rel = 3.05e-02  (64 samples)
+  [CR-1] N=10000019 f=Lambda    sum f^2 = 1.511330e+08   Parseval rel = 1.03e+04  (64 samples)
+  [CR-1] N=10000019 f=Lambda*   sum f^2 = 1.511102e+08   Parseval rel = 1.03e+04  (64 samples)
+  [CR-2] N=10000019  FFT vs direct, MAX ABS err: lam=2.98e-03 (tol 2.50e-01)  Lam=4.42e-02 (tol 3.78e+00)  LamS=4.42e-02 (tol 3.78e+00)  OK
+  [CR-3] N=10000019  L(N) = C_lambda(N-1) = -8686.000000   (|L| < N-1 = 10000018 : yes)  3 paths OK
+  [CR-4] N=10000019  B_lambda(r) = lambda(r)*floor((N-1)/r)  and  B_Lambda(r) = 0 unless r is a prime power:  EXACT  OK
+  [CR-5] N=10000019  sum_r C_f(r) = (sum_u f(u))^2 :  lam rel=7.4e-10  Lam rel=1.5e-10  Lam* rel=1.5e-10  OK
+
+  ---- CR-6/CR-7: the deciding measurement ----
+  N          G(N)=C_L(N-1)  L(N)=C_l(N-1)     z_Lambda     z_lambda      share_L      share_l
+  ------------------------------------------------------------------------------------------------------
+  10000019        0.002461   -8685.999998     0.000000    -0.000198     0.000000     0.000000
+     z     = Goldbach coordinate / RMS of the other 10000017 coordinates
+     share = C_f(N-1)^2 / sum_r C_f(r)^2  (random phase would give 1.000e-07)
+     #zero = number of Lambda coordinates that are exactly 0: 0 of 10000018
+
+
+################################################################
+# end of bridge (mode 1)
+################################################################

@@ -1189,6 +1189,112 @@ Friedlander–Iwaniec (1998), *Asymptotic sieve for primes*, `math/9811186` 的*
 > (d) `lam[0]`/`omega_a[0]` 未初始化 → 被整数恒等式自检抓出（残差恰好为 **2**）。
 
 
+## 2.7 🔴 第五条路线：把 Mangerel 的机制移植到素数序列 —— **精确的结构性失败**（2026-12-15，`src/dilate.c`）
+
+### 2.7.1 靶子：Mangerel 的 Liouville 版哥德巴赫
+
+Mangerel (arXiv:2412.17199) 在 **GRH** 下证明了：
+
+> **定理 1.2（原文）**：存在**有效可计算**的 $N_0$，使得每个偶数 $N \ge N_0$ 都有 $a,b \ge 1$，$a+b=N$，且 $\lambda(a)=\lambda(b)=-1$。
+
+这是 **Liouville 函数版的哥德巴赫**（Shusterman 问题）。其证明的**引擎**是 Fourier 系数
+
+$$S_f(a/N) \;=\; \sum_{n<N} f(n)\, e\!\left(\frac{an}{N}\right)$$
+
+的**膨胀对称性**：比较 $S_f(da/N)$ 与 $f(d)\,S_f(a/N)$。
+
+**本项目的问题**：这个机制是 $\lambda$ 特有的，还是能移植到 $\Lambda$（von Mangoldt，即**素数序列**）？
+
+**注意 Mangerel 本人的原话**（论文第 1 页）：
+
+> "This famous claim remains out of reach of modern methods, **even assuming GRH**."
+
+⇒ 作者**已经排除**了“GRH ⇒ 哥德巴赫”。所以本节的产出**不是**直接证哥德巴赫，而是**“移植为何失败”的精确定理**。
+
+### 2.7.2 机制本体：Lemma 3.1 与它的**唯一**前提
+
+原文 Lemma 3.1（p.5）是一个**精确恒等式**（无 GRH）：
+
+$$\frac{1}{N}\sum_{a \bmod N}\left|S_\lambda\!\left(\frac{da}{N}\right)-\lambda(d)\,S_\lambda\!\left(\frac{a}{N}\right)\right|^{2} \;=\; 4\,|E_d(N)|, \qquad (3.1)$$
+
+其中
+
+$$\phi_d(n) := N\{dn/N\}, \qquad \Lambda_d(n) := \lambda(dn)\,\lambda\!\left(\phi_d(n)\right) \in \{\pm1\}, \qquad E_d(N) := \{n<N : \Lambda_d(n) = -1\}.$$
+
+展开 $(3.1)$ 的 Plancherel 步骤，用到**唯一一个**性质：
+
+$$\lambda(d)\lambda(n) \;=\; \lambda(dn) \qquad\text{（$\lambda$ \textbf{完全积性}）}$$
+
+它把交叉项包装成 $\sum_{n<N}\Lambda_d(n)$ —— 一个 **$\pm1$ 符号和**，而每个 $\Lambda_d(n)$ 都是 $\pm1$。
+
+再配合原文 eq. (4)
+
+$$E_d(N) \cap (0,\,N/d) \;=\; \varnothing,$$
+
+（因为 $n<N/d$ 时 $\phi_d(n)=dn$，故 $\Lambda_d(n)=\lambda(dn)^2=+1$）——
+即**符号在“短腿”上恒为 $+1$**，整个证明只是在数“长腿”上符号错的有多少个。
+
+> **一句话总结 Mangerel 的机器**：把 Fourier 膨胀的缺陷精确地化为一个 **$\pm1$ 符号的计数**，而完全积性保证符号在短腿上恒定。
+
+### 2.7.3 实测：六项预注册判据
+
+代码：`src/dilate.c`（判据写在源码里，先于运行；失败则结论作废）。
+配套的过程记录：`src/bridge.c`（判据 bug 的现场）、`src/bridge2.c`（硬编码常数 bug 的现场）。
+
+| 判据 | 内容 | 实测 |
+|---|---|---|
+| **B2-1** | 闭式 $(1+f(d)^2)S_2-2f(d)\sum_n f(n)f(\phi_d(n))$ vs 显式 Plancherel，**两个 $f$ 同一代码路径** | max rel err $\le 8.5\times10^{-15}$ |
+| **B2-2** | **Mangerel 的 $(3.1)$ 独立复现**（右端由独立计数 $E_d(N)$ 算出） | **max rel err $=0.00\times10^{0}$（逐位精确）** |
+| **M1** | **奇数 $N$ 陷阱**（方法论） | 奇 $N$ 的素数对份额恒为 $0$；所有报告的 $N$ 改为偶数 |
+| **M2** | **退化定理**（精确） | 非素数幂 $d$ ⇒ $LHS_\Lambda(d) = S_{2,\Lambda}$，**与 $d$ 无关** |
+| **M3** | **支撑定理**（精确） | $B_\lambda(r)=\lambda(r)\lfloor(N-1)/r\rfloor$；$B_\Lambda(r)=0$（$r$ 非素数幂） |
+| **M4** | 框架能量份额 + Goldbach 坐标 $z$ 分数 | $z_\Lambda$ 单调下降 $0.163\to0.050$（$N:102\to1002$） |
+| **M5** | **结构性排除**（机制本体） | $\lambda$ 短腿 OK $=\mathbf{1.000000}$（精确）；$\Lambda$ $=\mathbf{0.000000}$（精确） |
+| **M6** | **$\Lambda$ 乘法性精确分类** | $\Lambda(dn)=\Lambda(d)\Lambda(n)$ **只在两边同为 $0$ 时成立** |
+
+### 2.7.4 结论：**移植失败是结构性的，不是定量的**
+
+> **定理（实测，精确）**　Mangerel 的 dilation 机制**不能**移植到素数序列。
+> 障碍**不是**“误差集太大”这种定量问题，而是**那个被计数的 $\pm1$ 符号在 $\Lambda$ 侧根本不存在**。
+
+三条互相独立的精确事实支撑：
+
+1. **M2（退化）**：$\Lambda(d)=0$ 对一切非素数幂 $d$ 成立，于是 $(3.1)$ 给出
+   $$LHS_\Lambda(d) = S_{2,\Lambda} \quad\text{与 } d \text{ 无关}\ \Longrightarrow\ \text{膨胀框架对几乎所有 } d \textbf{ 完全退化，不携带信息。}$$
+2. **M5（结构性排除）**：Mangerel 让证明可用的那个结构性排除（符号在短腿恒为 $+1$）在 $\Lambda$ 侧**精确为 $0$**。
+3. **M6（乘法性）**：
+   $$\Lambda(dn) \;=\; \Lambda(d)\,\Lambda(n) \quad\Longleftrightarrow\quad dn \textbf{ 不是素数幂（两边同为 } 0).$$
+   特例：$d=p^a,\,n=p^b$（$a,b\ge1$）时
+   $$\Lambda(p^{a+b}) = \log p \;\neq\; (\log p)^2 = \Lambda(p^a)\Lambda(p^b).$$
+   ⇒ $\lambda$ 是**完全积性**（处处成立），$\Lambda$ 只在“两边同时为零”时满足乘法性。
+
+**与 2026-12-11/12 文献综述的关系**：综述把奇偶障碍定位为**公理性**的
+（“经典筛公理 $+$ 素数序列”这一组合），而非深度问题。本节**给出了这个公理性障碍的一个具体机制**：
+$M5$ 中那个精确的 $0.000000$，就是“公理不适用于素数序列”在数值上的样子。
+
+### 2.7.5 预注册判据被自己的数据推翻（记录在案）
+
+原判据 (c) 写的是“$\Lambda$ 的缺陷集密度 $\sim 1/\log N$”。**实测推翻**：完整的回绕相关
+$C_\Lambda(r)$ 几乎处处非零（密度 $0.81\to1.00$）；密度 $\sim1/\log N$ 只对**非回绕项** $B_\Lambda$ 成立。
+⇒ 表述已改为“**非回绕部分**支撑稀疏”。
+
+> **这正是预注册判据的价值**：判据写下时是**错的**，数据当场推翻它，而不是事后编故事。
+
+### 2.7.6 抓到的 5 个 bug（全是“阴险型”）
+
+| # | bug | 怎么抓到的 |
+|---|---|---|
+| 1 | **判据 bug**：用**相对误差**比一个**恒为 $0$** 的量（$\Lambda$ 在非素数幂 $r$ 上结构性为零）⇒ 相对误差必然爆炸 | 改判据为**绝对误差 + FFT 舍入尺度** + $\lambda$ 的整数精确性检查 |
+| 2 | **硬编码常数 bug**（最阴险）：闭式写 $2S_2$，正确的是 $(1+f(d)^2)S_2$ ⇒ **对 $\lambda$（$f(d)^2=1$）恰好正确，对 $\Lambda$ 错误** | 路径 1 vs 路径 2 不匹配 |
+| 3 | **越界 bug**：读 $\Lambda[d\cdot n]$ 但只分配了 $N\cdot64$ ⇒ **SEGFAULT** | 改用数论结构（$d\cdot n$ 是素数幂 $\iff$ $d,n$ 同底素数幂） |
+| 4 | **gcd 过滤器 bug**：写的是 $d\cdot 2 \bmod N = 0$（不是 gcd 判定） | Python 独立复算判定后修正 |
+| 5 | **$\Omega$ 递推 bug**（在 `bridge2.c`）：`omega[i]=omega[t]+e` 中 $t$ 未正确赋值 ⇒ `lamv` 全错（536 个不匹配） | 在 `dilate.c` 里加了**对暴力法的独立自检** `check_lambda` |
+
+> **元教训（新增）**：**“只在对照组成立的常数”是最危险的 bug 形态之一** ——
+> 对照组恰好**掩盖**它。两个被测对象（$\lambda$ 与 $\Lambda$）**必须走完全相同的代码路径**。
+
+---
+
 ## 3. 我们实际"证明"了什么
 
 严格陈述（**这些是我们真正证明/验证了的**）：

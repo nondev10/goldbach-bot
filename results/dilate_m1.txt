@@ -1,0 +1,209 @@
+
+################################################################
+# dilate: the dilation frame for lambda and Lambda (EVEN N)
+# N list: 102 110 138 180 302 
+################################################################
+
+  ===== N = 102  (S2_lambda = 101.00, S2_Lambda = 342.79) =====
+  [B2-1] closed form (I) vs explicit Plancherel, both f: max rel err 8.53e-15 over 31 d  OK
+  [B2-2] Mangerel's identity LHS = 4|E_d(N)| for lambda: max rel err 0.00e+00 over 31 d  OK
+  [M2]  DEGENERACY: for all 6 non-prime-power d coprime to N:
+        LHS_Lambda(d) = S2_Lambda = 342.7919  EXACTLY (max rel err 0.00e+00);
+        only 25 prime-power d carry d-dependence.
+  [M3]  SUPPORT: B_lambda(r) = lambda(r)*floor((N-1)/r) EXACTLY for all r;
+        B_Lambda(r) = 0 for every non-prime-power r (64 such r, 0 violations);
+        36 prime-power r, 10 of them with B != 0.
+  [M1]  G(N) = 226.001499   from PRIME PAIRS: 210.549837 (share 0.9316)   from all prime powers: 226.001499
+        -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
+  [M4]  DECIDING: energy of the frame (exact, all dilations)
+        lambda: share on prime-power dilations = 0.335564   (frame DENSE)
+        Lambda: share on prime-power dilations = 0.743191   (frame CONCENTRATED)
+        Lambda: nonzero coordinates 82 of 101 sampled (density 0.8119)
+        Goldbach coordinate (r=N-1): G(N) = 226.001499  z_Lambda = 0.163402 | L(N) = -3.000000  z_lambda = -0.012541
+  [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
+        d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
+        (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
+         lambda is never 0, so its denominator is all n)
+        5      lambda         1.000000       0.382716       0.303922              -
+        5      Lambda         0.000000       0.500000              -       0.186275
+        7      lambda         1.000000       0.494253       0.421569              -
+        7      Lambda         0.000000       0.529412              -       0.196078
+        11     lambda         1.000000       0.510870       0.460784              -
+        11     Lambda         0.000000       0.571429              -       0.205882
+        13     lambda         1.000000       0.627660       0.578431              -
+        13     Lambda         0.000000       0.685714              -       0.245098
+        19     lambda         1.000000       0.593750       0.558824              -
+        19     Lambda         0.000000       0.628571              -       0.225490
+        23     lambda         1.000000       0.463918       0.441176              -
+        23     Lambda         0.000000       0.628571              -       0.225490
+        -> lambda: the +-1 sign is CONSTANT on the short leg (1.000000 exactly);
+           Lambda: the short leg carries NO such constancy (0.000000 exactly).
+  [M6]  MULTIPLICATIVITY: over 3481 pairs (d,n) < 60:
+        Lambda(dn) == Lambda(d)Lambda(n) holds in 2806 of them, ALL with both sides 0;
+        55 pairs have both sides nonzero and DIFFER (Lam(p^a)Lam(p^b)=(log p)^2 != log p).
+        -> Lambda is multiplicative ONLY in the 'both zero' case; lambda is COMPLETELY multiplicative.
+
+
+  ===== N = 110  (S2_lambda = 109.00, S2_Lambda = 408.12) =====
+  [B2-1] closed form (I) vs explicit Plancherel, both f: max rel err 7.00e-15 over 39 d  OK
+  [B2-2] Mangerel's identity LHS = 4|E_d(N)| for lambda: max rel err 0.00e+00 over 39 d  OK
+  [M2]  DEGENERACY: for all 9 non-prime-power d coprime to N:
+        LHS_Lambda(d) = S2_Lambda = 408.1167  EXACTLY (max rel err 0.00e+00);
+        only 30 prime-power d carry d-dependence.
+  [M3]  SUPPORT: B_lambda(r) = lambda(r)*floor((N-1)/r) EXACTLY for all r;
+        B_Lambda(r) = 0 for every non-prime-power r (69 such r, 0 violations);
+        39 prime-power r, 10 of them with B != 0.
+  [M1]  G(N) = 187.643350   from PRIME PAIRS: 144.396221 (share 0.7695)   from all prime powers: 187.643350
+        -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
+  [M4]  DECIDING: energy of the frame (exact, all dilations)
+        lambda: share on prime-power dilations = 0.351209   (frame DENSE)
+        Lambda: share on prime-power dilations = 0.704512   (frame CONCENTRATED)
+        Lambda: nonzero coordinates 94 of 109 sampled (density 0.8624)
+        Goldbach coordinate (r=N-1): G(N) = 187.643350  z_Lambda = 0.110016 | L(N) = 21.000000  z_lambda = 0.056684
+  [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
+        d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
+        (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
+         lambda is never 0, so its denominator is all n)
+        3      lambda         1.000000       0.424658       0.281818              -
+        3      Lambda         0.000000       0.514286              -       0.200000
+        7      lambda         1.000000       0.414894       0.354545              -
+        7      Lambda         0.000000       0.675676              -       0.245455
+        9      lambda         1.000000       0.288660       0.254545              -
+        9      Lambda         0.000000       0.555556              -       0.209091
+        13     lambda         1.000000       0.366337       0.336364              -
+        13     Lambda         0.000000       0.526316              -       0.190909
+        17     lambda         1.000000       0.359223       0.336364              -
+        17     Lambda         0.000000       0.526316              -       0.190909
+        19     lambda         1.000000       0.721154       0.681818              -
+        19     Lambda         0.000000       0.578947              -       0.209091
+        -> lambda: the +-1 sign is CONSTANT on the short leg (1.000000 exactly);
+           Lambda: the short leg carries NO such constancy (0.000000 exactly).
+  [M6]  MULTIPLICATIVITY: over 3481 pairs (d,n) < 60:
+        Lambda(dn) == Lambda(d)Lambda(n) holds in 2806 of them, ALL with both sides 0;
+        55 pairs have both sides nonzero and DIFFER (Lam(p^a)Lam(p^b)=(log p)^2 != log p).
+        -> Lambda is multiplicative ONLY in the 'both zero' case; lambda is COMPLETELY multiplicative.
+
+
+  ===== N = 138  (S2_lambda = 137.00, S2_Lambda = 510.73) =====
+  [B2-1] closed form (I) vs explicit Plancherel, both f: max rel err 4.87e-15 over 43 d  OK
+  [B2-2] Mangerel's identity LHS = 4|E_d(N)| for lambda: max rel err 0.00e+00 over 43 d  OK
+  [M2]  DEGENERACY: for all 9 non-prime-power d coprime to N:
+        LHS_Lambda(d) = S2_Lambda = 510.7255  EXACTLY (max rel err 0.00e+00);
+        only 34 prime-power d carry d-dependence.
+  [M3]  SUPPORT: B_lambda(r) = lambda(r)*floor((N-1)/r) EXACTLY for all r;
+        B_Lambda(r) = 0 for every non-prime-power r (90 such r, 0 violations);
+        46 prime-power r, 13 of them with B != 0.
+  [M1]  G(N) = 299.208244   from PRIME PAIRS: 244.678652 (share 0.8178)   from all prime powers: 299.208244
+        -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
+  [M4]  DECIDING: energy of the frame (exact, all dilations)
+        lambda: share on prime-power dilations = 0.291825   (frame DENSE)
+        Lambda: share on prime-power dilations = 0.721558   (frame CONCENTRATED)
+        Lambda: nonzero coordinates 112 of 137 sampled (density 0.8175)
+        Goldbach coordinate (r=N-1): G(N) = 299.208244  z_Lambda = 0.125307 | L(N) = -23.000000  z_lambda = -0.088867
+  [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
+        d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
+        (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
+         lambda is never 0, so its denominator is all n)
+        5      lambda         1.000000       0.554545       0.442029              -
+        5      Lambda         0.000000       0.511628              -       0.181159
+        7      lambda         1.000000       0.550847       0.471014              -
+        7      Lambda         0.000000       0.568182              -       0.195652
+        11     lambda         1.000000       0.584000       0.528986              -
+        11     Lambda         0.000000       0.545455              -       0.188406
+        13     lambda         1.000000       0.669291       0.615942              -
+        13     Lambda         0.000000       0.666667              -       0.224638
+        17     lambda         1.000000       0.534884       0.500000              -
+        17     Lambda         0.000000       0.600000              -       0.202899
+        19     lambda         1.000000       0.530769       0.500000              -
+        19     Lambda         0.000000       0.555556              -       0.188406
+        -> lambda: the +-1 sign is CONSTANT on the short leg (1.000000 exactly);
+           Lambda: the short leg carries NO such constancy (0.000000 exactly).
+  [M6]  MULTIPLICATIVITY: over 3481 pairs (d,n) < 60:
+        Lambda(dn) == Lambda(d)Lambda(n) holds in 2806 of them, ALL with both sides 0;
+        55 pairs have both sides nonzero and DIFFER (Lam(p^a)Lam(p^b)=(log p)^2 != log p).
+        -> Lambda is multiplicative ONLY in the 'both zero' case; lambda is COMPLETELY multiplicative.
+
+
+  ===== N = 180  (S2_lambda = 179.00, S2_Lambda = 723.04) =====
+  [B2-1] closed form (I) vs explicit Plancherel, both f: max rel err 1.15e-14 over 47 d  OK
+  [B2-2] Mangerel's identity LHS = 4|E_d(N)| for lambda: max rel err 0.00e+00 over 47 d  OK
+  [M2]  DEGENERACY: for all 6 non-prime-power d coprime to N:
+        LHS_Lambda(d) = S2_Lambda = 723.0372  EXACTLY (max rel err 0.00e+00);
+        only 41 prime-power d carry d-dependence.
+  [M3]  SUPPORT: B_lambda(r) = lambda(r)*floor((N-1)/r) EXACTLY for all r;
+        B_Lambda(r) = 0 for every non-prime-power r (123 such r, 0 violations);
+        55 prime-power r, 14 of them with B != 0.
+  [M1]  G(N) = 538.599871   from PRIME PAIRS: 487.770503 (share 0.9056)   from all prime powers: 538.599871
+        -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
+  [M4]  DECIDING: energy of the frame (exact, all dilations)
+        lambda: share on prime-power dilations = 0.461374   (frame DENSE)
+        Lambda: share on prime-power dilations = 0.838244   (frame CONCENTRATED)
+        Lambda: nonzero coordinates 132 of 179 sampled (density 0.7374)
+        Goldbach coordinate (r=N-1): G(N) = 538.599871  z_Lambda = 0.135330 | L(N) = 39.000000  z_lambda = 0.061026
+  [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
+        d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
+        (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
+         lambda is never 0, so its denominator is all n)
+        7      lambda         1.000000       0.655844       0.561111              -
+        7      Lambda         0.000000       0.660377              -       0.205556
+        11     lambda         1.000000       0.705521       0.638889              -
+        11     Lambda         0.000000       0.641509              -       0.200000
+        13     lambda         1.000000       0.656627       0.605556              -
+        13     Lambda         0.000000       0.641509              -       0.200000
+        17     lambda         1.000000       0.644970       0.605556              -
+        17     Lambda         0.000000       0.703704              -       0.216667
+        19     lambda         1.000000       0.700000       0.661111              -
+        19     Lambda         0.000000       0.629630              -       0.194444
+        23     lambda         1.000000       0.563953       0.538889              -
+        23     Lambda         0.000000       0.759259              -       0.233333
+        -> lambda: the +-1 sign is CONSTANT on the short leg (1.000000 exactly);
+           Lambda: the short leg carries NO such constancy (0.000000 exactly).
+  [M6]  MULTIPLICATIVITY: over 3481 pairs (d,n) < 60:
+        Lambda(dn) == Lambda(d)Lambda(n) holds in 2806 of them, ALL with both sides 0;
+        55 pairs have both sides nonzero and DIFFER (Lam(p^a)Lam(p^b)=(log p)^2 != log p).
+        -> Lambda is multiplicative ONLY in the 'both zero' case; lambda is COMPLETELY multiplicative.
+
+
+  ===== N = 302  (S2_lambda = 301.00, S2_Lambda = 1360.23) =====
+  [B2-1] closed form (I) vs explicit Plancherel, both f: max rel err 1.09e-14 over 149 d  OK
+  [B2-2] Mangerel's identity LHS = 4|E_d(N)| for lambda: max rel err 0.00e+00 over 149 d  OK
+  [M2]  DEGENERACY: for all 79 non-prime-power d coprime to N:
+        LHS_Lambda(d) = S2_Lambda = 1360.2258  EXACTLY (max rel err 0.00e+00);
+        only 70 prime-power d carry d-dependence.
+  [M3]  SUPPORT: B_lambda(r) = lambda(r)*floor((N-1)/r) EXACTLY for all r;
+        B_Lambda(r) = 0 for every non-prime-power r (221 such r, 0 violations);
+        79 prime-power r, 17 of them with B != 0.
+  [M1]  G(N) = 463.589446   from PRIME PAIRS: 384.581551 (share 0.8296)   from all prime powers: 463.589446
+        -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
+  [M4]  DECIDING: energy of the frame (exact, all dilations)
+        lambda: share on prime-power dilations = 0.257594   (frame DENSE)
+        Lambda: share on prime-power dilations = 0.471266   (frame CONCENTRATED)
+        Lambda: nonzero coordinates 301 of 301 sampled (density 1.0000)
+        Goldbach coordinate (r=N-1): G(N) = 463.589446  z_Lambda = 0.063293 | L(N) = 41.000000  z_lambda = 0.054493
+  [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
+        d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
+        (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
+         lambda is never 0, so its denominator is all n)
+        3      lambda         1.000000       0.462687       0.307947              -
+        3      Lambda         0.000000       0.324324              -       0.096026
+        5      lambda         1.000000       0.485477       0.387417              -
+        5      Lambda         0.000000       0.355263              -       0.099338
+        7      lambda         1.000000       0.523256       0.447020              -
+        7      Lambda         0.000000       0.402597              -       0.109272
+        9      lambda         1.000000       0.477612       0.423841              -
+        9      Lambda         0.000000       0.360000              -       0.102649
+        11     lambda         1.000000       0.551095       0.500000              -
+        11     Lambda         0.000000       0.415584              -       0.112583
+        13     lambda         1.000000       0.564748       0.519868              -
+        13     Lambda         0.000000       0.428571              -       0.115894
+        -> lambda: the +-1 sign is CONSTANT on the short leg (1.000000 exactly);
+           Lambda: the short leg carries NO such constancy (0.000000 exactly).
+  [M6]  MULTIPLICATIVITY: over 3481 pairs (d,n) < 60:
+        Lambda(dn) == Lambda(d)Lambda(n) holds in 2806 of them, ALL with both sides 0;
+        55 pairs have both sides nonzero and DIFFER (Lam(p^a)Lam(p^b)=(log p)^2 != log p).
+        -> Lambda is multiplicative ONLY in the 'both zero' case; lambda is COMPLETELY multiplicative.
+
+
+################################################################
+# end of dilate
+################################################################
