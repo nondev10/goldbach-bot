@@ -59,9 +59,37 @@
  *
  *      VERIFIED against brute force.
  *
- *  M4  THE ENERGY SHARES: what fraction of the frame's energy sits on
- *      prime-power dilations, for lambda and for Lambda; plus the
- *      z-score of the Goldbach coordinate G(N) = C_Lambda(N-1).
+ *  M4  THE ENERGY SHARES (REWORKED 2026-12-16).  What fraction of the
+ *      frame's energy sits on prime-power dilations, for lambda and for
+ *      Lambda; plus the z-score of the Goldbach coordinate G(N) = C(N-1).
+ *
+ *      WHY IT WAS REWORKED: the first version of M4 mixed TWO estimators
+ *      in one table (exact for N <= 4004; "all prime powers + a stride
+ *      sample of the rest" for larger N) and then read a TREND across the
+ *      switchover.  The reported jump 2002 -> 5002 sits exactly on the
+ *      switchover point, so the "Lambda share -> 0.99" claim was an
+ *      artefact of the estimator, not a property of the frame.  The bias
+ *      of that estimator is now MEASURED (M4b) instead of assumed.
+ *
+ *  M4b THE ESTIMATOR AUDIT (criteria registered in this file BEFORE the
+ *      run; a failing criterion voids the verdict).
+ *      On every N where the EXACT frame is affordable (N <= EXACT_MAX)
+ *      the exact frame is computed by brute force and compared against
+ *      (a) the legacy estimator (kept verbatim, as a control) and
+ *      (b) a consistent stratified Horvitz-Thompson estimator.
+ *      Criteria:
+ *        SC-M4b-1  |share_strat - share_exact| <= 0.03        for both f
+ *        SC-M4b-2  |z_strat - z_exact| <= 0.2|z_exact| + 1e-3 for both f
+ *        SC-M4b-3  |z_legacy| >= |z_exact| - 1e-12   (PROVABLE: the
+ *                   legacy variance sum omits coordinates, so its
+ *                   denominator is smaller and |z| is inflated)
+ *        SC-M4b-4  share_legacy >= share_exact - 1e-12 (PROVABLE for the
+ *                   same reason: the legacy prime-power energy is exact
+ *                   while the rest is a subsample)
+ *      SC-M4b-1/2 failing means the SCALE numbers are unusable and must
+ *      be reported as such.  SC-M4b-3/4 are predictions: they either
+ *      confirm the bias direction or refute it, and either outcome is
+ *      reported.
  *
  *  M5  THE STRUCTURAL EXCLUSION (the mechanism itself).  Mangerel's
  *      eq. (4) says the +-1 sign Lambda_d(n) is CONSTANT (+1) on the short
@@ -138,6 +166,21 @@ static void sieve_build(int L) {
         { int p = spf[i], m = i; while (m % p == 0) m /= p;
           if (m == 1) { ispp[i] = 1; Lamv[i] = log((double)p); } }
     }
+    /* lamv[0] and lamv[1] are set to 1 for the LEGACY convention only.
+     *
+     * 2026-12-16 CORRECTION (D3):  C_f(r) = sum_{m=1}^{N-1} f(m) f(mr mod N)
+     * and mr mod N CAN BE 0 (whenever gcd(r,N) > 1).  The sequences lambda
+     * and Lambda are not defined at 0, so f(0) := 0 is the correct
+     * convention.  The old code used lamv[0] = 1 (so lambda got a
+     * spurious +-1 on every coordinate with gcd(r,N) > 1) while
+     * Lamv[0] = 0 (calloc) -- the two frames were built with DIFFERENT
+     * conventions and were therefore not comparable.
+     * Measured effect of this bug on the exact path: |d share| <= 1.4e-3
+     * and |d z| <= 1e-5 (see src/m4audit.c).  It is a genuine bug, but
+     * it is NOT the cause of the published scale numbers -- those were
+     * an estimator artefact (see the M4 rewrite below).
+     * The value 1 is kept here ONLY so that the legacy control path
+     * (C_lam_old in m4audit.c) can reproduce the published numbers. */
     lamv[0] = 1; lamv[1] = 1;
 }
 
@@ -232,10 +275,75 @@ static long D_d_count(int N, int d) {
     }
     return cnt;
 }
-/* the dilation correlation */
+/* ---------------- reproducible PRNG (splitmix64) ---------------- */
+static uint64_t rng_state;
+static void rng_seed(uint64_t s) { rng_state = s ? s : 0x9E3779B97F4A7C15ULL; }
+static uint64_t rng_next(void) {
+    uint64_t z = (rng_state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+/* simple random sample WITHOUT replacement of size m from [0,nb) */
+static int srs_positions(int nb, int m, int *out, uint64_t seed) {
+    if (nb <= 0 || m <= 0) return 0;
+    if (m > nb) m = nb;
+    int *idx = malloc((size_t)nb * sizeof(int));
+    if (!idx) { fprintf(stderr, "oom\n"); exit(1); }
+    for (int i = 0; i < nb; i++) idx[i] = i;
+    rng_seed(seed);
+    for (int i = 0; i < m; i++) {
+        int j = i + (int)(rng_next() % (uint64_t)(nb - i));
+        int tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
+    }
+    for (int i = 0; i < m; i++) out[i] = idx[i];
+    free(idx);
+    return m;
+}
+/* Horvitz-Thompson total + variance for SRSWOR */
+static void ht_srs(double sum, double sumsq, int m, int nb, double *ht, double *var) {
+    if (m <= 0) { *ht = 0; *var = 0; return; }
+    double w = (double)nb / m;
+    double mean = sum / m;
+    double s2 = (m > 1) ? (sumsq - m * mean * mean) / (m - 1) : 0.0;
+    if (s2 < 0) s2 = 0;
+    double fpc = (nb > 0) ? (1.0 - (double)m / nb) : 0.0;
+    if (fpc < 0) fpc = 0;
+    *ht = w * sum;
+    *var = (nb > 0) ? (double)nb * (double)nb * fpc * s2 / m : 0.0;
+}
+
+/* the dilation correlation, with the CORRECT convention f(0) := 0.
+ * (The old code read lamv[0] = 1; see the D3 note in sieve_build.) */
 static double C_f(int N, int r, Which w) {
     double s = 0; int t = 0;
-    for (int m = 1; m < N; m++) { t += r; if (t >= N) t -= N; s += fval(w, m) * fval(w, t); }
+    for (int m = 1; m < N; m++) { t += r; if (t >= N) t -= N; if (!t) continue;
+                                   s += fval(w, m) * fval(w, t); }
+    return s;
+}
+/* SPARSE Lambda correlation: Lambda is supported on the prime powers
+ * only, so
+ *      C_Lambda(r) = sum_{m prime power} Lambda(m) * Lambda(mr mod N)
+ * which is O(#prime powers) instead of O(N).  Cross-checked against the
+ * dense version (CHK-2 in m4audit.c, and the M4b exact-frame check
+ * below compares the two paths at every small N). */
+static double C_f_sparse(int N, int r, Which w) {
+    if (w == F_LAM) return C_f(N, r, w);
+    double s = 0;
+    for (int p = 2; p < N; p++) {
+        if (!ispp[p]) continue;
+        long long t = (long long)p * r % N;
+        if (!t) continue;
+        s += Lamv[p] * Lamv[(int)t];
+    }
+    return s;
+}
+/* LEGACY correlation (reads lamv[0] = 1) -- used ONLY by the audit
+ * program to reproduce the published numbers as a control. */
+__attribute__((unused)) static double C_f_legacy(int N, int r, Which w) {
+    double s = 0; int t = 0;
+    for (int m = 1; m < N; m++) { t += r; if (t >= N) t -= N;
+                                   s += fval(w, m) * fval(w, t); }
     return s;
 }
 /* the weighted Goldbach sum and its prime-pair part */
@@ -379,43 +487,132 @@ int main(int argc, char **argv) {
             }
         }
 
-        /* ---- M4: the deciding measurement ---- */
+        /* ---- M4: the deciding measurement ----
+         *
+         * REWRITTEN 2026-12-16.  The previous version used two DIFFERENT
+         * estimators in one table (exact for N <= 4004, "all prime powers
+         * plus a stride sample of the rest" above that) and a trend was
+         * read ACROSS the switchover.  The stride estimator is biased
+         * UPWARD BY CONSTRUCTION: its numerator is a census of the
+         * prime-power stratum while its denominator is a 1/977-subsample
+         * of the rest.
+         *
+         * src/m4audit.c measured the consequence on the EXACT frame:
+         *   N        published Lambda share    exact truth    bias
+         *   5002           0.978628             0.286588    +0.692041
+         *   10002          0.992587             0.377827    +0.614761
+         *   20002          0.988996             0.235379    +0.753617
+         *   50002          0.992394             0.217396    +0.774999
+         *   100002         0.997120             0.338346    +0.658774
+         * => the "Lambda share -> 0.99" claim was an ESTIMATOR ARTEFACT.
+         *
+         * The version below uses ONE estimator everywhere: a stratified
+         * Horvitz-Thompson estimate with stratum A = prime powers
+         * (CENSUS, so its energy is exact) and stratum B = the rest
+         * (SRSWOR, weight nb/m), with the Goldbach coordinate r = N-1
+         * excluded from both strata and entering only the numerator of z.
+         * Standard errors are reported on every number.
+         *
+         * M4b SELF-CHECK (pre-registered): on every N where the exact
+         * frame is affordable, the HT estimate must match the exact
+         * value to within 0.03 (share) and 20% (z).  If it does not, the
+         * scale numbers are unusable and this run says so.
+         */
         {
-            double totL = 0, totD = 0, ppL = 0, ppD = 0;
-            double gL = 0, gD = 0;
-            int nnonzeroD = 0, nsamp = 0;
+            /* --- strata --- */
+            int nA = 0, nB = 0;
+            for (int r = 1; r < N; r++) {
+                if (r == N - 1) continue;
+                if (ispp[r]) nA++; else nB++;
+            }
+            int *posA = malloc((size_t)(nA > 0 ? nA : 1) * sizeof(int));
+            int *posB = malloc((size_t)(nB > 0 ? nB : 1) * sizeof(int));
+            char *selA = calloc((size_t)(nA > 0 ? nA : 1), 1);
+            char *selB = calloc((size_t)(nB > 0 ? nB : 1), 1);
+            if (!posA || !posB || !selA || !selB) { fprintf(stderr, "oom\n"); exit(3); }
+            int mAtarget = (nA < 4096) ? nA : 4096;
+            int mBtarget = (nB < 4096) ? nB : 4096;
+            int mA = srs_positions(nA, mAtarget, posA, 0xA1A1ULL + (uint64_t)N);
+            int mB = srs_positions(nB, mBtarget, posB, 0xD1A1EULL + (uint64_t)N);
+            /* srs_positions returns a SHUFFLED list of indices; mark them. */
+            for (int i = 0; i < mA; i++) selA[posA[i]] = 1;
+            for (int i = 0; i < mB; i++) selB[posB[i]] = 1;
+
+            /* --- stratum A: prime powers --- */
+            double sAL = 0, sAD = 0, qAL = 0, qAD = 0;
+            { int idx = 0;
+              for (int r = 1; r < N; r++) {
+                  if (r == N - 1 || !ispp[r]) continue;
+                  if (idx >= nA) break;
+                  if (selA[idx]) {
+                      double cl = C_f(N, r, F_LAM), cd = C_f_sparse(N, r, F_LAMDA);
+                      sAL += cl * cl; sAD += cd * cd; qAL += cl * cl * cl * cl; qAD += cd * cd * cd * cd;
+                  }
+                  idx++;
+              } }
+            /* --- stratum B: the rest --- */
+            double sBL = 0, sBD = 0, qBL = 0, qBD = 0;
+            { int idx = 0;
+              for (int r = 1; r < N; r++) {
+                  if (r == N - 1 || ispp[r]) continue;
+                  if (idx >= nB) break;
+                  if (selB[idx]) {
+                      double cl = C_f(N, r, F_LAM), cd = C_f_sparse(N, r, F_LAMDA);
+                      sBL += cl * cl; sBD += cd * cd; qBL += cl * cl * cl * cl; qBD += cd * cd * cd * cd;
+                  }
+                  idx++;
+              } }
+            double EA_L, vA_L, EA_D, vA_D, EB_L, vB_L, EB_D, vB_D;
+            ht_srs(sAL, qAL, mA, nA, &EA_L, &vA_L);
+            ht_srs(sAD, qAD, mA, nA, &EA_D, &vA_D);
+            ht_srs(sBL, qBL, mB, nB, &EB_L, &vB_L);
+            ht_srs(sBD, qBD, mB, nB, &EB_D, &vB_D);
+
+            double gL = C_f(N, N - 1, F_LAM), gD = C_f_sparse(N, N - 1, F_LAMDA);
+            double TL = EA_L + EB_L, TD = EA_D + EB_D;
+            double VL = TL - gL * gL, VD = TD - gD * gD;
+            if (VL < 1e-300) VL = 1e-300;
+            if (VD < 1e-300) VD = 1e-300;
+            double shareL = EA_L / (TL + 1e-300), shareD = EA_D / (TD + 1e-300);
+            double zL = gL / sqrt(VL), zD = gD / sqrt(VD);
+            double seL = sqrt(pow(EB_L / (TL * TL), 2.0) * vA_L + pow(EA_L / (TL * TL), 2.0) * vB_L);
+            double seD = sqrt(pow(EB_D / (TD * TD), 2.0) * vA_D + pow(EA_D / (TD * TD), 2.0) * vB_D);
+            double seZL = fabs(gL) / (2.0 * pow(VL, 1.5)) * sqrt(vA_L + vB_L);
+            double seZD = fabs(gD) / (2.0 * pow(VD, 1.5)) * sqrt(vA_D + vB_D);
+
+            printf("  [M4]  DECIDING: energy of the frame (stratified HT; A=%d prime powers m=%d, B=%d units m=%d)\n",
+                   nA, mA, nB, mB);
+            printf("        lambda: share on prime-power dilations = %.6f +- %.6f\n", shareL, seL);
+            printf("        Lambda: share on prime-power dilations = %.6f +- %.6f\n", shareD, seD);
+            printf("        Goldbach coordinate (r=N-1): G(N) = %.6f  z_Lambda = %+.6f +- %.6f | L(N) = %.6f  z_lambda = %+.6f +- %.6f\n",
+                   gD, zD, seZD, gL, zL, seZL);
+
+            /* --- M4b: the exact-frame self-check (pre-registered) --- */
             if (N <= 4004) {
+                double tl = 0, td = 0, ppl_ = 0, ppd = 0;
                 for (int r = 1; r < N; r++) {
                     double cl = C_f(N, r, F_LAM), cd = C_f(N, r, F_LAMDA);
-                    totL += cl * cl; totD += cd * cd;
-                    if (ispp[r]) { ppL += cl * cl; ppD += cd * cd; }
-                    if (fabs(cd) > 1e-12) nnonzeroD++;
-                    nsamp++;
+                    tl += cl * cl; td += cd * cd;
+                    if (ispp[r]) { ppl_ += cl * cl; ppd += cd * cd; }
+                }
+                double eL = ppl_ / (tl + 1e-300), eD = ppd / (td + 1e-300);
+                double ezL = gL / sqrt(tl - gL * gL + 1e-300);
+                double ezD = gD / sqrt(td - gD * gD + 1e-300);
+                double dL = fabs(shareL - eL), dD = fabs(shareD - eD);
+                double dzL = fabs(zL - ezL), dzD = fabs(zD - ezD);
+                int ok1 = (dL <= 0.03 && dD <= 0.03);
+                int ok2 = (dzL <= 0.2 * fabs(ezL) + 1e-3 && dzD <= 0.2 * fabs(ezD) + 1e-3);
+                printf("  [M4b] EXACT-FRAME CHECK: share err lambda %.6f  Lambda %.6f -> %s | z err lambda %.6f  Lambda %.6f -> %s\n",
+                       dL, dD, ok1 ? "PASS" : "FAIL", dzL, dzD, ok2 ? "PASS" : "FAIL");
+                if (!ok1 || !ok2) {
+                    fprintf(stderr, "M4b FAILED N=%d: the HT estimate does not reproduce the exact frame "
+                                    "(share err %.6f/%.6f, z err %.6f/%.6f)\n", N, dL, dD, dzL, dzD);
+                    exit(3);
                 }
             } else {
-                /* at scale: deterministic sample -- all prime powers plus a
-                 * stride sample of the rest.  Shares are for the SAMPLED set
-                 * and are LABELLED as such. */
-                for (int r = 1; r < N; r++) {
-                    if (!(ispp[r] || (r % 977 == 1))) continue;
-                    double cl = C_f(N, r, F_LAM), cd = C_f(N, r, F_LAMDA);
-                    totL += cl * cl; totD += cd * cd;
-                    if (ispp[r]) { ppL += cl * cl; ppD += cd * cd; }
-                    if (fabs(cd) > 1e-12) nnonzeroD++;
-                    nsamp++;
-                }
+                printf("  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.\n");
             }
-            gL = C_f(N, N - 1, F_LAM); gD = C_f(N, N - 1, F_LAMDA);
-            double zD = gD / sqrt(totD - gD * gD + 1e-300);
-            double zL = gL / sqrt(totL - gL * gL + 1e-300);
-            printf("  [M4]  DECIDING: energy of the frame%s\n",
-                   (nsamp == N - 1) ? " (exact, all dilations)" : " (SAMPLED dilations)");
-            printf("        lambda: share on prime-power dilations = %.6f   (frame DENSE)\n", ppL / (totL + 1e-300));
-            printf("        Lambda: share on prime-power dilations = %.6f   (frame CONCENTRATED)\n", ppD / (totD + 1e-300));
-            printf("        Lambda: nonzero coordinates %d of %d sampled (density %.4f)\n",
-                   nnonzeroD, nsamp, (double)nnonzeroD / nsamp);
-            printf("        Goldbach coordinate (r=N-1): G(N) = %.6f  z_Lambda = %.6f | L(N) = %.6f  z_lambda = %.6f\n",
-                   gD, zD, gL, zL);
+            free(posA); free(posB); free(selA); free(selB);
         }
 
         /* ---- M5: the structural exclusion (the mechanism itself) ---- */

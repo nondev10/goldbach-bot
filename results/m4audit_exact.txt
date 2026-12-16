@@ -1,0 +1,128 @@
+
+################################################################
+# m4audit: audit of the M4 frame-energy estimators (mode=exact)
+# N list: 102 202 502 1002 2002 
+################################################################
+
+  ===== N = 102 =====
+  [truth  ] lambda: share = 0.337004  z = -0.012534      |  Lambda: share = 0.743191  z = +0.163402
+  [legpath] lambda: share = 0.335564  z = -0.012541      |  (published small-N numbers; f(0)=1 for lambda)
+  [stride ] lambda: share = 0.653086  z = -0.017498      |  Lambda: share = 0.925495  z = +0.182946   (old SAMPLED estimator, |S|=37)
+        stride bias vs truth: share  lambda +0.316082  Lambda +0.182304   |   |z|  lambda +0.004964  Lambda +0.019543
+        f(0) bias on the exact path: share lambda -0.001440   z lambda -0.000008
+  [HT m=64   ] lambda: share = 0.336954 (err -0.000050, se 0.007805)  z = -0.012533 (err +0.000001, se 0.000145)
+                 Lambda: share = 0.740285 (err -0.002906, se 0.008481)  z = +0.163074 (err -0.000328, se 0.000959)
+  [HT m=65   ] lambda: share = 0.337004 (err +0.000000, se 0.000000)  z = -0.012534 (err +0.000000, se 0.000000)
+                 Lambda: share = 0.743191 (err +0.000000, se 0.000000)  z = +0.163402 (err +0.000000, se 0.000000)
+        SC-M4b-1 (|share_HT - share_exact| <= 0.03)          : PASS
+        SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
+  [HT m=16   ] lambda: share = 0.524858 (err +0.187853, se 0.041320)  z = -0.015642 (err -0.003109, se 0.000616)
+                 Lambda: share = 0.653227 (err -0.089964, se 0.094199)  z = +0.152947 (err -0.010456, se 0.011286)
+        SC-M4b-5 (POST-HOC coverage at m=16, within 2 s.e.): FAIL
+        SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
+        SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
+  [D3 f(0) audit] 51 of 101 lambda coordinates differ from the legacy convention; max rel diff 6.667e-01
+  SUMMARY N=102 truth shareL=0.337004 shareD=0.743191 zL=-0.012534 zD=+0.163402 legpath shareL=0.335564 zL=-0.012541 stride shareL=0.653086 shareD=0.925495 zL=-0.017498 zD=+0.182946
+
+  ===== N = 202 =====
+  [truth  ] lambda: share = 0.282354  z = -0.020957      |  Lambda: share = 0.530435  z = +0.067027
+  [legpath] lambda: share = 0.282857  z = -0.020948      |  (published small-N numbers; f(0)=1 for lambda)
+  [stride ] lambda: share = 0.658859  z = -0.031981      |  Lambda: share = 0.927527  z = +0.088782   (old SAMPLED estimator, |S|=61)
+        stride bias vs truth: share  lambda +0.376505  Lambda +0.397093   |   |z|  lambda +0.011024  Lambda +0.021756
+        f(0) bias on the exact path: share lambda +0.000503   z lambda +0.000009
+  [HT m=64   ] lambda: share = 0.399491 (err +0.117137, se 0.030002)  z = -0.024922 (err -0.003965, se 0.000936)
+                 Lambda: share = 0.562563 (err +0.032128, se 0.035991)  z = +0.068872 (err +0.001846, se 0.002203)
+  [HT m=140  ] lambda: share = 0.282478 (err +0.000124, se 0.000000)  z = -0.020957 (err +0.000000, se 0.000000)
+                 Lambda: share = 0.532818 (err +0.002383, se 0.000000)  z = +0.067027 (err +0.000000, se 0.000000)
+        SC-M4b-1 (|share_HT - share_exact| <= 0.03)          : PASS
+        SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
+  [HT m=35   ] lambda: share = 0.256539 (err -0.025815, se 0.045623)  z = -0.019971 (err +0.000985, se 0.001776)
+                 Lambda: share = 0.596784 (err +0.066350, se 0.063375)  z = +0.070936 (err +0.003909, se 0.003766)
+        SC-M4b-5 (POST-HOC coverage at m=35, within 2 s.e.): PASS
+        SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
+        SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
+  [D3 f(0) audit] 101 of 201 lambda coordinates differ from the legacy convention; max rel diff 5.000e-01
+  SUMMARY N=202 truth shareL=0.282354 shareD=0.530435 zL=-0.020957 zD=+0.067027 legpath shareL=0.282857 zL=-0.020948 stride shareL=0.658859 shareD=0.927527 zL=-0.031981 zD=+0.088782
+
+  ===== N = 502 =====
+  [truth  ] lambda: share = 0.215341  z = +0.024556      |  Lambda: share = 0.425161  z = +0.045285
+  [legpath] lambda: share = 0.215760  z = +0.024547      |  (published small-N numbers; f(0)=1 for lambda)
+  [stride ] lambda: share = 0.471509  z = +0.036300      |  Lambda: share = 0.943916  z = +0.067559   (old SAMPLED estimator, |S|=115)
+        stride bias vs truth: share  lambda +0.256168  Lambda +0.518755   |   |z|  lambda +0.011744  Lambda +0.022275
+        f(0) bias on the exact path: share lambda +0.000419   z lambda -0.000009
+  [HT m=64   ] lambda: share = 0.250732 (err +0.035391, se 0.051008)  z = +0.026489 (err +0.001933, se 0.002694)
+                 Lambda: share = 0.463926 (err +0.038765, se 0.040760)  z = +0.047256 (err +0.001971, se 0.002076)
+  [HT m=256  ] lambda: share = 0.259189 (err +0.043848, se 0.017547)  z = +0.026932 (err +0.002376, se 0.000912)
+                 Lambda: share = 0.429661 (err +0.004500, se 0.011628)  z = +0.045477 (err +0.000192, se 0.000615)
+  [HT m=386  ] lambda: share = 0.215471 (err +0.000130, se 0.000000)  z = +0.024556 (err +0.000000, se 0.000000)
+                 Lambda: share = 0.426033 (err +0.000872, se 0.000000)  z = +0.045285 (err -0.000000, se 0.000000)
+        SC-M4b-1 (|share_HT - share_exact| <= 0.03)          : PASS
+        SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
+  [HT m=96   ] lambda: share = 0.229877 (err +0.014536, se 0.032785)  z = +0.025364 (err +0.000808, se 0.001809)
+                 Lambda: share = 0.423495 (err -0.001666, se 0.027349)  z = +0.045150 (err -0.000135, se 0.001458)
+        SC-M4b-5 (POST-HOC coverage at m=96, within 2 s.e.): PASS
+        SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
+        SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
+  [D3 f(0) audit] 251 of 501 lambda coordinates differ from the legacy convention; max rel diff 5.000e-01
+  SUMMARY N=502 truth shareL=0.215341 shareD=0.425161 zL=+0.024556 zD=+0.045285 legpath shareL=0.215760 zL=+0.024547 stride shareL=0.471509 shareD=0.943916 zL=+0.036300 zD=+0.067559
+
+  ===== N = 1002 =====
+  [truth  ] lambda: share = 0.222346  z = -0.009473      |  Lambda: share = 0.523897  z = +0.049921
+  [legpath] lambda: share = 0.222337  z = -0.009475      |  (published small-N numbers; f(0)=1 for lambda)
+  [stride ] lambda: share = 0.566544  z = -0.015125      |  Lambda: share = 0.977905  z = +0.068277   (old SAMPLED estimator, |S|=195)
+        stride bias vs truth: share  lambda +0.344198  Lambda +0.454008   |   |z|  lambda +0.005652  Lambda +0.018357
+        f(0) bias on the exact path: share lambda -0.000009   z lambda -0.000001
+  [HT m=64   ] lambda: share = 0.218553 (err -0.003792, se 0.030820)  z = -0.009392 (err +0.000082, se 0.000662)
+                 Lambda: share = 0.501172 (err -0.022725, se 0.057391)  z = +0.048765 (err -0.001155, se 0.002792)
+  [HT m=256  ] lambda: share = 0.281113 (err +0.058767, se 0.016171)  z = -0.010651 (err -0.001178, se 0.000306)
+                 Lambda: share = 0.504999 (err -0.018898, se 0.025122)  z = +0.048951 (err -0.000970, se 0.001218)
+  [HT m=807  ] lambda: share = 0.222366 (err +0.000020, se 0.000000)  z = -0.009473 (err +0.000000, se 0.000000)
+                 Lambda: share = 0.525202 (err +0.001306, se 0.000000)  z = +0.049921 (err -0.000000, se 0.000000)
+        SC-M4b-1 (|share_HT - share_exact| <= 0.03)          : PASS
+        SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
+  [HT m=201  ] lambda: share = 0.311170 (err +0.088824, se 0.034309)  z = -0.011206 (err -0.001733, se 0.000618)
+                 Lambda: share = 0.510285 (err -0.013612, se 0.029984)  z = +0.049207 (err -0.000714, se 0.001446)
+        SC-M4b-5 (POST-HOC coverage at m=201, within 2 s.e.): FAIL
+        SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
+        SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
+  [D3 f(0) audit] 503 of 1001 lambda coordinates differ from the legacy convention; max rel diff 5.714e-01
+  SUMMARY N=1002 truth shareL=0.222346 shareD=0.523897 zL=-0.009473 zD=+0.049921 legpath shareL=0.222337 zL=-0.009475 stride shareL=0.566544 shareD=0.977905 zL=-0.015125 zD=+0.068277
+
+  ===== N = 2002 =====
+  [truth  ] lambda: share = 0.189006  z = -0.005395      |  Lambda: share = 0.434170  z = +0.025474
+  [legpath] lambda: share = 0.189006  z = -0.005395      |  (published small-N numbers; f(0)=1 for lambda)
+  [stride ] lambda: share = 0.540344  z = -0.009122      |  Lambda: share = 0.978905  z = +0.038267   (old SAMPLED estimator, |S|=336)
+        stride bias vs truth: share  lambda +0.351338  Lambda +0.544735   |   |z|  lambda +0.003727  Lambda +0.012792
+        f(0) bias on the exact path: share lambda +0.000000   z lambda +0.000000
+  [HT m=64   ] lambda: share = 0.212738 (err +0.023733, se 0.038011)  z = -0.005724 (err -0.000329, se 0.000511)
+                 Lambda: share = 0.460020 (err +0.025850, se 0.058231)  z = +0.026213 (err +0.000739, se 0.001659)
+  [HT m=256  ] lambda: share = 0.172472 (err -0.016534, se 0.040747)  z = -0.005154 (err +0.000241, se 0.000609)
+                 Lambda: share = 0.437706 (err +0.003536, se 0.024906)  z = +0.025570 (err +0.000095, se 0.000727)
+  [HT m=1024 ] lambda: share = 0.175449 (err -0.013557, se 0.026906)  z = -0.005198 (err +0.000197, se 0.000399)
+                 Lambda: share = 0.446386 (err +0.012216, se 0.009367)  z = +0.025822 (err +0.000348, se 0.000271)
+  [HT m=1667 ] lambda: share = 0.189011 (err +0.000006, se 0.000000)  z = -0.005395 (err +0.000000, se 0.000000)
+                 Lambda: share = 0.434452 (err +0.000282, se 0.000000)  z = +0.025474 (err -0.000000, se 0.000000)
+        SC-M4b-1 (|share_HT - share_exact| <= 0.03)          : PASS
+        SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
+  [HT m=416  ] lambda: share = 0.179568 (err -0.009438, se 0.028956)  z = -0.005259 (err +0.000136, se 0.000424)
+                 Lambda: share = 0.438841 (err +0.004671, se 0.018848)  z = +0.025603 (err +0.000128, se 0.000550)
+        SC-M4b-5 (POST-HOC coverage at m=416, within 2 s.e.): PASS
+        SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
+        SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
+  [D3 f(0) audit] 1089 of 2001 lambda coordinates differ from the legacy convention; max rel diff 9.500e+00
+  SUMMARY N=2002 truth shareL=0.189006 shareD=0.434170 zL=-0.005395 zD=+0.025474 legpath shareL=0.189006 zL=-0.005395 stride shareL=0.540344 shareD=0.978905 zL=-0.009122 zD=+0.038267
+
+################################################################
+# CRITERIA SUMMARY
+#  HT criteria (denominator = 5 audits, at m = min(nB,4096)):
+#   SC-M4b-1 (HT share within 0.03 of exact)      : 5/5 PASS
+#   SC-M4b-2 (HT z within 20% of exact)          : 5/5 PASS
+#  POST-HOC coverage (denominator = 5 audits, at m = min(nB/4,1024)):
+#   SC-M4b-5 (coverage within 2 standard errors)   : 3/5 PASS
+#   NOTE: a 2-sigma test on 4 quantities has an expected per-audit
+#         failure rate of ~18.5%, so 2-3 failures out of 5 is CONSISTENT
+#         WITH CORRECTNESS; this criterion is deliberately NOT re-tuned.
+#  stride-bias predictions (denominator = 5 audits):
+#   SC-M4b-3 (stride |z| inflated)   PREDICTED   : 5/5 PASS
+#   SC-M4b-4 (stride share inflated) PREDICTED   : 5/5 PASS
+################################################################

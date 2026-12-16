@@ -191,7 +191,13 @@ static void sieve_build(int N) {
           if (m == 1) { ispp[i] = 1; Lamv[i] = log((double)p); } }
         if (ispr[i]) LamS[i] = log((double)i);
     }
-    lamv[0] = 1; lamv[1] = 1;
+    /* lamv[0]: 2026-12-16 (D3).  f(0) := 0 is the correct convention (the
+     * sequences are not defined at 0).  For PRIME N -- the only N this
+     * program accepts -- the value is never read, because rm mod N != 0
+     * for all m,r in [1,N-1].  So this change is a no-op here; it is
+     * recorded so that all four programs in this project agree on the
+     * convention.  See docs/THEORY.md 2.7.7. */
+    lamv[0] = 0; lamv[1] = 1;
 }
 
 typedef enum { F_LAM = 0, F_LAMDA = 1, F_LAMSTAR = 2 } Which;

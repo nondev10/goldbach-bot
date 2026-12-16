@@ -7,7 +7,7 @@ SRC     := src
 BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         $(BUILD)/minorarc2 $(BUILD)/minortrue $(BUILD)/minorarc $(BUILD)/minorgrid \
         $(BUILD)/fourthmoment $(BUILD)/pintz $(BUILD)/paritybreak \
-        $(BUILD)/dilate $(BUILD)/bridge $(BUILD)/bridge2
+        $(BUILD)/dilate $(BUILD)/bridge $(BUILD)/bridge2 $(BUILD)/m4audit
 
 .PHONY: all clean run test run-verify run-hl run-chen run-parity run-seg run-seg-big \
         run-minor run-minor-sweep run-minor-conv run-f4 run-cs \
@@ -17,7 +17,7 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         run-pintz-margin run-pintz-frontier run-pintz-factor \
         run-pintz-slope run-pintz-weight \
         run-paritybreak run-paritybreak-m1 run-paritybreak-m2 run-paritybreak-m3 \
-        run-paritybreak-m4 run-dilate run-dilate-big
+        run-paritybreak-m4 run-dilate run-dilate-big run-m4audit run-m4audit-scale
 
 all: $(BINS)
 
@@ -40,6 +40,9 @@ $(BUILD)/bridge: $(SRC)/bridge.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/bridge2: $(SRC)/bridge2.c | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+$(BUILD)/m4audit: $(SRC)/m4audit.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 $(BUILD)/segmented: $(SRC)/segmented.c | $(BUILD)
@@ -234,3 +237,11 @@ run-dilate: $(BUILD)/dilate
 
 run-dilate-big: $(BUILD)/dilate
 	$(BUILD)/dilate big 102 202 502 1002 2002 5002 10002 20002 50002 100002 200002 500002 1000002
+
+# M4 audit: recompute the frame-energy estimators on the EXACT frame and
+# measure the bias of the old (published) estimator against the truth.
+run-m4audit: $(BUILD)/m4audit
+	$(BUILD)/m4audit exact 102 202 502 1002 2002
+
+run-m4audit-scale: $(BUILD)/m4audit
+	$(BUILD)/m4audit exact 5002 10002 20002 50002 100002

@@ -134,7 +134,16 @@ static void sieve_build(int L) {
         { int p = spf[i], m = i; while (m % p == 0) m /= p;
           if (m == 1) { ispp[i] = 1; Lamv[i] = log((double)p); } }
     }
-    lamv[0] = 1; lamv[1] = 1;
+    /* lamv[0]: 2026-12-16 (D3).  The sequences lambda and Lambda are not
+     * defined at 0, so f(0) := 0 is the correct convention.  The old
+     * value 1 gave lambda a spurious +-1 on every coordinate with
+     * gcd(r,N) > 1 (since mr mod N can be 0), while Lamv[0] = 0 (calloc)
+     * left Lambda with nothing -- the two frames were not comparable.
+     * NOTE: for PRIME N the value is never read (rm mod N != 0 for
+     * m,r in [1,N-1]), so this only matters for composite N.
+     * Measured effect on the exact path: |d share| <= 1.4e-3, |d z| <= 1e-5.
+     * See docs/THEORY.md 2.7.7 and src/m4audit.c. */
+    lamv[0] = 0; lamv[1] = 1;
 }
 
 typedef enum { F_LAM = 0, F_LAMDA = 1 } Which;
