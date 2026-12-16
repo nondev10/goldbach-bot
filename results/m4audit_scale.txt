@@ -23,7 +23,18 @@
         SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
   [HT m=1024 ] lambda: share = 0.189536 (err +0.030572, se 0.008790)  z = -0.000217 (err -0.000018, se 0.000005)
                  Lambda: share = 0.284164 (err -0.002423, se 0.006766)  z = +0.012224 (err -0.000053, se 0.000146)
-        SC-M4b-5 (POST-HOC coverage at m=1024, within 2 s.e.): FAIL
+                 ANALYTICAL REFERENCE (exact frame, delta-method variance of the ESTIMATOR):
+                   sd_true(shareL) = 3.330850e-02  sd_true(shareD) = 7.371349e-03  sd_true(zL) = 2.084650e-05  sd_true(zD) = 1.578647e-04
+                   emp_sd / sd_true : shareL 0.9187  shareD 1.0063  zL 0.9268  zD 1.0059
+                   reported se / sd_true : shareL 0.5294  shareD 0.9860  zL 0.5514  zD 0.9862
+                   stratum B energy concentration sum(y^2)/sum(y)^2 : L 0.019696 (1/nb = 0.000233)  D 0.000641 (1/nb = 0.000233)
+                   largest single y / total : L 0.1308  D 0.0076  (a sample of m=1024 must hit it with prob 0.0312)
+                   JENSEN TEST  E[var_hat]/var_true : L 1.0228  D 1.0026   (1.0 = unbiased variance)
+                   JENSEN TEST  E[sqrt(var_hat)]/sd_true : L 0.7233  D 0.9950   (<1 = reported se too small)
+                   JENSEN GAP  sd_true - E[sqrt(var_hat)] : L 1.317711e+07 (27.67%)  D 3.319942e+07 (0.50%)
+        SC-M4b-6 (R=200 repeats at m=1024: joint coverage 0.5500 in [0.72,0.93]; per-quantity 0.7688 vs theory 0.9545): FAIL
+                 empirical sd / reported se   : shareL 1.7352  shareD 1.0206  zL 1.6808  zD 1.0199
+                 mean error (bias)            : shareL +0.008300  shareD -0.000070  zL -0.000004  zD -0.000003
         SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
         SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
   [D3 f(0) audit] 2541 of 5001 lambda coordinates differ from the legacy convention; max rel diff 4.500e+00
@@ -48,7 +59,18 @@
         SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
   [HT m=1024 ] lambda: share = 0.214149 (err +0.042347, se 0.012612)  z = +0.006077 (err +0.000634, se 0.000179)
                  Lambda: share = 0.385610 (err +0.007784, se 0.012706)  z = +0.015501 (err +0.000155, se 0.000255)
-        SC-M4b-5 (POST-HOC coverage at m=1024, within 2 s.e.): FAIL
+                 ANALYTICAL REFERENCE (exact frame, delta-method variance of the ESTIMATOR):
+                   sd_true(shareL) = 6.621427e-02  sd_true(shareD) = 1.254018e-02  sd_true(zL) = 1.048982e-03  sd_true(zD) = 2.546009e-04
+                   emp_sd / sd_true : shareL 0.7235  shareD 0.9257  zL 0.7479  zD 0.9295
+                   reported se / sd_true : shareL 0.3410  shareD 0.9938  zL 0.3609  zD 0.9955
+                   stratum B energy concentration sum(y^2)/sum(y)^2 : L 0.028925 (1/nb = 0.000115)  D 0.000493 (1/nb = 0.000115)
+                   largest single y / total : L 0.1612  D 0.0036  (a sample of m=1024 must hit it with prob 0.0189)
+                   JENSEN TEST  E[var_hat]/var_true : L 0.7152  D 0.9922   (1.0 = unbiased variance)
+                   JENSEN TEST  E[sqrt(var_hat)]/sd_true : L 0.4589  D 0.9954   (<1 = reported se too small)
+                   JENSEN GAP  sd_true - E[sqrt(var_hat)] : L 1.562406e+08 (54.11%)  D 4.601983e+08 (0.46%)
+        SC-M4b-6 (R=200 repeats at m=1024: joint coverage 0.4400 in [0.72,0.93]; per-quantity 0.7238 vs theory 0.9545): FAIL
+                 empirical sd / reported se   : shareL 2.1214  shareD 0.9314  zL 2.0724  zD 0.9337
+                 mean error (bias)            : shareL +0.018384  shareD -0.001329  zL +0.000235  zD -0.000031
         SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
         SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
   [D3 f(0) audit] 5003 of 10001 lambda coordinates differ from the legacy convention; max rel diff 6.182e-01
@@ -73,7 +95,18 @@
         SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
   [HT m=1024 ] lambda: share = 0.060516 (err -0.080377, se 0.037495)  z = -0.000990 (err +0.000521, se 0.000307)
                  Lambda: share = 0.226294 (err -0.009085, se 0.009077)  z = +0.006560 (err -0.000131, se 0.000132)
-        SC-M4b-5 (POST-HOC coverage at m=1024, within 2 s.e.): FAIL
+                 ANALYTICAL REFERENCE (exact frame, delta-method variance of the ESTIMATOR):
+                   sd_true(shareL) = 5.209317e-02  sd_true(shareD) = 6.623332e-03  sd_true(zL) = 2.792905e-04  sd_true(zD) = 9.413512e-05
+                   emp_sd / sd_true : shareL 0.5897  shareD 1.0026  zL 0.6331  zD 0.9997
+                   reported se / sd_true : shareL 0.3122  shareD 0.9911  zL 0.3272  zD 0.9908
+                   stratum B energy concentration sum(y^2)/sum(y)^2 : L 0.011449 (1/nb = 0.000057)  D 0.000140 (1/nb = 0.000057)
+                   largest single y / total : L 0.1002  D 0.0025  (a sample of m=1024 must hit it with prob 0.0058)
+                   JENSEN TEST  E[var_hat]/var_true : L 1.4014  D 1.0340   (1.0 = unbiased variance)
+                   JENSEN TEST  E[sqrt(var_hat)]/sd_true : L 0.5729  D 1.0065   (<1 = reported se too small)
+                   JENSEN GAP  sd_true - E[sqrt(var_hat)] : L 7.340875e+08 (42.71%)  D -2.958940e+09 (-0.65%)
+        SC-M4b-6 (R=200 repeats at m=1024: joint coverage 0.5300 in [0.72,0.93]; per-quantity 0.7762 vs theory 0.9545): FAIL
+                 empirical sd / reported se   : shareL 1.8890  shareD 1.0116  zL 1.9347  zD 1.0090
+                 mean error (bias)            : shareL +0.010282  shareD +0.000194  zL -0.000045  zD +0.000002
         SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
         SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
   [D3 f(0) audit] 10209 of 20001 lambda coordinates differ from the legacy convention; max rel diff 6.000e+00
@@ -98,7 +131,18 @@
         SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
   [HT m=1024 ] lambda: share = 0.154495 (err +0.021715, se 0.011783)  z = -0.001526 (err -0.000111, se 0.000058)
                  Lambda: share = 0.215056 (err -0.002340, se 0.006093)  z = +0.004244 (err -0.000023, se 0.000060)
-        SC-M4b-5 (POST-HOC coverage at m=1024, within 2 s.e.): PASS
+                 ANALYTICAL REFERENCE (exact frame, delta-method variance of the ESTIMATOR):
+                   sd_true(shareL) = 7.325902e-02  sd_true(shareD) = 6.342232e-03  sd_true(zL) = 3.902618e-04  sd_true(zD) = 6.224464e-05
+                   emp_sd / sd_true : shareL 0.4368  shareD 0.9582  zL 0.4773  zD 0.9561
+                   reported se / sd_true : shareL 0.1975  shareD 1.0046  zL 0.2031  zD 1.0030
+                   stratum B energy concentration sum(y^2)/sum(y)^2 : L 0.009494 (1/nb = 0.000022)  D 0.000055 (1/nb = 0.000022)
+                   largest single y / total : L 0.0916  D 0.0012  (a sample of m=1024 must hit it with prob 0.0021)
+                   JENSEN TEST  E[var_hat]/var_true : L 2.0368  D 1.0478   (1.0 = unbiased variance)
+                   JENSEN TEST  E[sqrt(var_hat)]/sd_true : L 0.5165  D 1.0129   (<1 = reported se too small)
+                   JENSEN GAP  sd_true - E[sqrt(var_hat)] : L 8.398367e+09 (48.35%)  D -9.835078e+10 (-1.29%)
+        SC-M4b-6 (R=200 repeats at m=1024: joint coverage 0.4650 in [0.72,0.93]; per-quantity 0.7200 vs theory 0.9545): FAIL
+                 empirical sd / reported se   : shareL 2.2109  shareD 0.9538  zL 2.3499  zD 0.9533
+                 mean error (bias)            : shareL +0.014949  shareD +0.000633  zL -0.000067  zD +0.000006
         SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
         SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
   [D3 f(0) audit] 26109 of 50001 lambda coordinates differ from the legacy convention; max rel diff 2.500e+00
@@ -123,7 +167,18 @@
         SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : PASS
   [HT m=1024 ] lambda: share = 0.113607 (err +0.002966, se 0.013820)  z = -0.002275 (err -0.000030, se 0.000138)
                  Lambda: share = 0.343262 (err +0.004916, se 0.013799)  z = +0.005316 (err +0.000038, se 0.000107)
-        SC-M4b-5 (POST-HOC coverage at m=1024, within 2 s.e.): PASS
+                 ANALYTICAL REFERENCE (exact frame, delta-method variance of the ESTIMATOR):
+                   sd_true(shareL) = 7.345591e-02  sd_true(shareD) = 1.355698e-02  sd_true(zL) = 7.453696e-04  sd_true(zD) = 1.057402e-04
+                   emp_sd / sd_true : shareL 0.3342  shareD 1.0363  zL 0.3833  zD 1.0325
+                   reported se / sd_true : shareL 0.1613  shareD 1.0087  zL 0.1680  zD 1.0057
+                   stratum B energy concentration sum(y^2)/sum(y)^2 : L 0.006403 (1/nb = 0.000011)  D 0.000053 (1/nb = 0.000011)
+                   largest single y / total : L 0.0754  D 0.0005  (a sample of m=1024 must hit it with prob 0.0009)
+                   JENSEN TEST  E[var_hat]/var_true : L 0.9169  D 0.9989   (1.0 = unbiased variance)
+                   JENSEN TEST  E[sqrt(var_hat)]/sd_true : L 0.2769  D 0.9990   (<1 = reported se too small)
+                   JENSEN GAP  sd_true - E[sqrt(var_hat)] : L 7.157172e+10 (72.31%)  D 1.356930e+11 (0.10%)
+        SC-M4b-6 (R=200 repeats at m=1024: joint coverage 0.5500 in [0.72,0.93]; per-quantity 0.7650 vs theory 0.9545): FAIL
+                 empirical sd / reported se   : shareL 2.0727  shareD 1.0274  zL 2.2818  zD 1.0266
+                 mean error (bias)            : shareL +0.009096  shareD +0.001634  zL -0.000074  zD +0.000012
         SC-M4b-3 (|z_stride| >= |z_exact|, PREDICTED)           : PASS
         SC-M4b-4 (share_stride >= share_exact, PREDICTED)       : PASS
   [D3 f(0) audit] 52401 of 100001 lambda coordinates differ from the legacy convention; max rel diff 1.225e+01
@@ -134,12 +189,16 @@
 #  HT criteria (denominator = 5 audits, at m = min(nB,4096)):
 #   SC-M4b-1 (HT share within 0.03 of exact)      : 5/5 PASS
 #   SC-M4b-2 (HT z within 20% of exact)          : 5/5 PASS
-#  POST-HOC coverage (denominator = 10 audits, at m = min(nB/4,1024)):
-#   SC-M4b-5 (coverage within 2 standard errors)   : 4/10 PASS
+#  POST-HOC coverage (denominator = 5 audits, at m = min(nB/4,1024), ONCE per N):
+#   SC-M4b-5 (coverage within 2 standard errors)   : 2/5 PASS
 #   NOTE: a 2-sigma test on 4 quantities has an expected per-audit
 #         failure rate of ~18.5%, so 2-3 failures out of 5 is CONSISTENT
 #         WITH CORRECTNESS; this criterion is deliberately NOT re-tuned.
-#  stride-bias predictions (denominator = 5 audits):
+#  ERROR-BAR CALIBRATION (denominator = 5 audits, R=200 repeats each):
+#   SC-M4b-6 (joint coverage in [0.72,0.93])        : 0/5 PASS
+#   NOTE: this criterion REPLACES the retracted explanation that the
+#         HT standard errors were under-estimated 'because of non-iidness'
+#         (mathematically false: ht_srs is the exact SRSWOR variance).#  stride-bias predictions (denominator = 5 audits):
 #   SC-M4b-3 (stride |z| inflated)   PREDICTED   : 5/5 PASS
 #   SC-M4b-4 (stride share inflated) PREDICTED   : 5/5 PASS
 ################################################################

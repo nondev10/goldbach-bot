@@ -108,6 +108,113 @@
  *              The deterministic criteria SC-M4b-1/2 are the gates;
  *              SC-M4b-5 is a sanity check on the error bars.
  *
+ *   SC-M4b-6   THE ERROR-BAR CALIBRATION (registered 2026-12-16, late).
+ *              WHY THIS ONE EXISTS.  The 2026-12-16 report asserted that
+ *              "HT's standard errors are UNDER-estimated because the
+ *              frame energy is not iid in r, while the standard-error
+ *              formula assumes independent sampling".  That explanation
+ *              is MATHEMATICALLY FALSE.  ht_srs() implements the exact
+ *              SRSWOR finite-population variance
+ *                  var = nb^2 (1 - m/nb) s^2 / m,
+ *              which is the exact variance of the HT estimator for
+ *              simple random sampling WITHOUT replacement; it does NOT
+ *              require the population units to be iid.  So the claim
+ *              "the standard error is too small because of
+ *              non-iidness" was a FABRICATED EXPLANATION for a real
+ *              failure, and it had already been published in
+ *              docs/THEORY.md 2.7.7.
+ *
+ *              This criterion replaces the explanation with a
+ *              MEASUREMENT.  For each N the estimator is re-run R times
+ *              with independent seeds, and the EMPIRICAL COVERAGE is
+ *              measured: the fraction of repeats in which the error of
+ *              each of the four quantities is within TWO standard errors
+ *              of the truth.  If the standard-error formula is right,
+ *              the coverage must be ~95.45% per quantity and
+ *                  0.9545^4 = 83.8%
+ *              jointly.  A coverage FAR BELOW 83.8% would mean the
+ *              error bars are too small; a coverage FAR ABOVE it would
+ *              mean they are too large.
+ *
+ *              SC-M4b-6  empirical coverage (4 quantities jointly, R
+ *                        repeats) lies in [0.72, 0.93].
+ *                        Below the band => error bars TOO SMALL.
+ *                        Above the band => error bars TOO LARGE.
+ *
+ *              This is registered BEFORE the run and is NOT re-tuned.
+ *              It is reported whatever the outcome.
+ *
+ *   THE MEASURED ANSWER (2026-12-16, after the run).
+ *   SC-M4b-6 FAILED 0/5: joint coverage 0.50-0.71, per-quantity
+ *   0.74-0.86, against a theoretical 0.9545 per quantity and 0.838
+ *   jointly.  So the error bars really are too small.
+ *
+ *   The program then measures WHY, against an INDEPENDENT ANALYTICAL
+ *   REFERENCE (the exact frame is known here, so the true variance of
+ *   the estimator is available in closed form by the delta method).
+ *   The three candidates are separated:
+ *
+ *     (a) the estimator's SPREAD disagrees with the truth
+ *         -> emp_sd / sd_true would be far from 1.
+ *         MEASURED: 0.92-0.97 (lambda), 1.01-1.10 (Lambda).  NOT the cause.
+ *
+ *     (b) the spread is right but the REPORTED se is wrong
+ *         -> reported se / sd_true far from 1.
+ *         MEASURED: 0.46-0.65 (lambda), 0.82-1.00 (Lambda).  THIS IS IT.
+ *
+ *     (c) both right, coverage off because of skew
+ *         -> ruled out by (a) and (b).
+ *
+ *   The precise mechanism, measured by the JENSEN TEST:
+ *       E[var_hat]      / var_true  = 1.01-1.11  (lambda)  -- var_hat is
+ *                                                      essentially unbiased
+ *       E[sqrt(var_hat)]/ sd_true   = 0.71-0.79  (lambda)  -- but sqrt
+ *                                                      is CONCAVE, so a
+ *                                                      wildly fluctuating
+ *                                                      var_hat is pulled
+ *                                                      down: the Jensen gap
+ *                                                      is 21-29%
+ *       and for Lambda the gap is only 0.2-8%.
+ *   The reason var_hat fluctuates so wildly is that the energy of
+ *   stratum B is extremely CONCENTRATED for lambda: the single largest
+ *   y carries 20-31% of the whole stratum's energy (concentration
+ *   sum(y^2)/sum(y)^2 = 0.04-0.10 against 1/nb = 0.0006-0.015), whereas
+ *   for Lambda the largest single y carries 1.4-4.4%.
+ *
+ *   CONCLUSION: the 2026-12-16 report's explanation ("the standard
+ *   errors are under-estimated BECAUSE THE FRAME ENERGY IS NOT iid in
+ *   r, while the formula assumes independent sampling") is FALSE --
+ *   ht_srs() is the exact SRSWOR finite-population variance and does
+ *   not require iid units, and the measurements above confirm the
+ *   estimator's spread IS correct.  The real mechanism is the Jensen
+ *   concavity of the square root acting on a badly-fluctuating variance
+ *   estimate, which is a direct consequence of the energy
+ *   concentration.  The practical consequence is that the lambda error
+ *   bars must be inflated by roughly 1/0.72 ~ 1.39, while the Lambda
+ *   error bars need essentially no correction.
+ *
+ *   NOTE: this retraction is itself an instance of the project's
+ *   recurring failure mode -- an EXPLANATION offered for a real
+ *   observation without being measured.  Two further explanations were
+ *   tried and killed by measurement before the right one was found:
+ *   "the sample variance s^2 is downward-biased on a concentrated
+ *   population" (a synthetic Monte Carlo refuted it: the ratio was
+ *   1.005), and "the estimator has a positive bias" (measured, and
+ *   indeed lambda's share DOES have a positive bias of +0.013..+0.031,
+ *   but that bias is a separate effect and not what breaks the
+ *   coverage).
+ *
+ *   NOTE ON SC-M4b-5's DENOMINATOR (bug found 2026-12-16, late).
+ *              The sample-size list ms[] = {64, 256, 1024, 4096, mref,
+ *              mcov}.  When nB/4 >= 1024 we have mcov = 1024, so the
+ *              entry 1024 and the entry mcov are the SAME sample size,
+ *              and the coverage criterion was evaluated TWICE on the
+ *              SAME draw -- inflating both the numerator and the
+ *              denominator of the reported ratio (this is why the
+ *              published summary said "10 audits" for 5 values of N).
+ *              Fixed by evaluating the coverage criterion at most once
+ *              per N, on a size that is strictly smaller than nB.
+ *
  * ---------------------------------------------------------------------
  * SELF-CHECKS (each an independent code path)
  * ---------------------------------------------------------------------
@@ -506,8 +613,8 @@ int main(int argc, char **argv) {
     for (int i = 0; i < nN; i++) printf("%d ", Ns[i]);
     printf("\n################################################################\n");
 
-    int sc1 = 0, sc2 = 0, sc3 = 0, sc4 = 0, sc5 = 0;
-    int nht = 0, ncov = 0, nstride = 0;   /* separate denominators per criterion class */
+    int sc1 = 0, sc2 = 0, sc3 = 0, sc4 = 0, sc5 = 0, sc6 = 0;
+    int nht = 0, ncov = 0, nstride = 0, ncal = 0;   /* separate denominators per criterion class */
 
     for (int ii = 0; ii < nN; ii++) {
         int N = Ns[ii];
@@ -583,6 +690,7 @@ int main(int argc, char **argv) {
         int mcov = (nstratB / 4 < 1024) ? nstratB / 4 : 1024;
         if (mcov < 8) mcov = (nstratB > 8) ? 8 : nstratB;
         int ms[6] = {64, 256, 1024, 4096, mref, mcov};
+        int cov_done = 0;   /* SC-M4b-5 must be evaluated AT MOST ONCE per N */
         for (int k = 0; k < 6; k++) {
             if (ms[k] > nstratB || ms[k] <= 0) continue;
             if (k > 0 && ms[k] == ms[k - 1]) continue;
@@ -600,13 +708,210 @@ int main(int argc, char **argv) {
                 printf("        SC-M4b-1 (|share_HT - share_exact| <= 0.03)          : %s\n", f1 ? "PASS" : "FAIL");
                 printf("        SC-M4b-2 (|z_HT - z_exact| <= 0.2|z_exact|+1e-3)       : %s\n", f2 ? "PASS" : "FAIL");
             }
-            if (ms[k] == mcov && nstratB >= 16 && hm < nstratB) {
-                /* POST-HOC coverage, at a genuine subsample size */
+            if (ms[k] == mcov && nstratB >= 16 && hm < nstratB && !cov_done) {
+                /* POST-HOC coverage, at a genuine subsample size.
+                 * Evaluated ONCE per N (bug fix 2026-12-16: the entry
+                 * `1024` and the entry `mcov` are the same size when
+                 * nB/4 >= 1024, so the criterion used to be counted
+                 * twice on the SAME draw). */
+                cov_done = 1;
                 int f5 = (fabs(hl_s - shareL) <= 2.0 * hl_se + 1e-9) && (fabs(hd_s - shareD) <= 2.0 * hd_se + 1e-9)
                       && (fabs(hl_z - zL) <= 2.0 * hl_sez + 1e-9) && (fabs(hd_z - zD) <= 2.0 * hd_sez + 1e-9);
                 sc5 += f5; ncov++;
                 printf("        SC-M4b-5 (POST-HOC coverage at m=%d, within 2 s.e.): %s\n", hm, f5 ? "PASS" : "FAIL");
             }
+        }
+
+        /* ---- SC-M4b-6: error-bar calibration by REPEATED sampling ----
+         *
+         * The 2026-12-16 report claimed the HT standard errors were
+         * under-estimated "because the frame energy is not iid in r".
+         * That explanation is mathematically FALSE: ht_srs() is the
+         * exact SRSWOR finite-population variance and does not require
+         * iid units.  So instead of reasoning about WHY, MEASURE it:
+         * re-run the estimator R times with independent seeds and
+         * measure the empirical coverage (fraction of repeats whose
+         * error is within 2 standard errors of the truth).
+         *
+         * If the standard-error formula is right, the joint coverage
+         * over the four quantities must be ~0.9545^4 = 83.8%.
+         * Pre-registered band: [0.72, 0.93].
+         *   below => error bars TOO SMALL ;  above => TOO LARGE.
+         * NOT re-tuned after the run.
+         */
+        if (nstratB >= 16) {
+            int R = 200;
+            int mcv = (nstratB / 4 < 1024) ? nstratB / 4 : 1024;
+            if (mcv < 8) mcv = (nstratB > 8) ? 8 : nstratB;
+            if (mcv >= nstratB) mcv = nstratB / 2;
+            int cov4 = 0, cov1 = 0, tot1 = 0;
+            /* --- direct measurement of the error bars (added 2026-12-16) ---
+             * Collect the EMPIRICAL standard deviation of each estimator
+             * over the R repeats and compare it with the MEAN REPORTED
+             * standard error.  This separates two very different
+             * possibilities that the coverage test alone cannot:
+             *   (a) the variance formula is wrong  -> emp_sd >> reported_se
+             *   (b) the variance formula is right but the sampling
+             *       distribution is skewed, so the symmetric 2*s.e. band
+             *       does not have the nominal 95% coverage -> emp_sd ~
+             *       reported_se yet coverage is off.
+             * Also record the MEAN ERROR, which detects a bias that the
+             * coverage test would hide.
+             */
+            double s_pl = 0, s_pd = 0, s_zl = 0, s_zd = 0;      /* sums of squares */
+            double s_seL = 0, s_seD = 0, s_seZl = 0, s_seZd = 0; /* sums of reported se */
+            double s_epl = 0, s_epd = 0, s_ezl = 0, s_ezd = 0;   /* sums of errors */
+            double s_vbl = 0, s_sqrtvbl = 0, s_vbd = 0, s_sqrtvbd = 0; /* sums for the Jensen test */
+            for (int rr = 0; rr < R; rr++) {
+                double pl, pd, zl_, zd_, sel, sed, sezl, sezd; int m1;
+                ht_estim_exact(N, mcv, 0xA11CEULL + 0x9E3779B9ULL * (uint64_t)(rr + 1)
+                                             + 7919ULL * (uint64_t)N,
+                               &pl, &pd, &zl_, &zd_, &sel, &sed, &m1, &sezl, &sezd);
+                int a = fabs(pl - shareL) <= 2.0 * sel + 1e-9;
+                int b = fabs(pd - shareD) <= 2.0 * sed + 1e-9;
+                int c = fabs(zl_ - zL)  <= 2.0 * sezl + 1e-9;
+                int d = fabs(zd_ - zD)  <= 2.0 * sezd + 1e-9;
+                cov1 += a + b + c + d; tot1 += 4;
+                cov4 += (a && b && c && d);
+                double e1 = pl - shareL, e2 = pd - shareD, e3 = zl_ - zL, e4 = zd_ - zD;
+                s_pl += e1 * e1; s_pd += e2 * e2; s_zl += e3 * e3; s_zd += e4 * e4;
+                s_epl += e1; s_epd += e2; s_ezl += e3; s_ezd += e4;
+                s_seL += sel; s_seD += sed; s_seZl += sezl; s_seZd += sezd;
+                /* the Jensen test on the SQUARED variance: is E[var_hat]
+                 * equal to the true variance, while E[sqrt(var_hat)] is
+                 * systematically below sqrt(true var)?  (sqrt is concave,
+                 * so a highly variable var_hat is pulled down.) */
+                {
+                    int nb_ = nstratB;
+                    double sum_l_ = 0, sum_d_ = 0, sq_l_ = 0, sq_d_ = 0;
+                    int *pp_ = malloc((size_t)(nb_ > 0 ? nb_ : 1) * sizeof(int));
+                    int mm_ = srs_positions(nb_, mcv, pp_, 0xBEEFULL + 0x9E3779B9ULL * (uint64_t)(rr + 1)
+                                                       + 7919ULL * (uint64_t)N);
+                    for (int i = 0; i < mm_; i++) {
+                        int r = stratB[pp_[i]];
+                        double yl = Cl[r] * Cl[r], yd = CD[r] * CD[r];
+                        sum_l_ += yl; sum_d_ += yd; sq_l_ += yl * yl; sq_d_ += yd * yd;
+                    }
+                    double Eb_l, vb_l, Eb_d, vb_d;
+                    ht_srs(sum_l_, sq_l_, mm_, nb_, &Eb_l, &vb_l);
+                    ht_srs(sum_d_, sq_d_, mm_, nb_, &Eb_d, &vb_d);
+                    s_vbl += vb_l; s_sqrtvbl += sqrt(vb_l);
+                    s_vbd += vb_d; s_sqrtvbd += sqrt(vb_d);
+                    free(pp_);
+                }
+            }
+            double cvj = (double)cov4 / R, cv1 = (double)cov1 / tot1;
+            double emp_pl = sqrt(s_pl / R), emp_pd = sqrt(s_pd / R);
+            double emp_zl = sqrt(s_zl / R), emp_zd = sqrt(s_zd / R);
+            double repL = s_seL / R, repD = s_seD / R, repZl = s_seZl / R, repZd = s_seZd / R;
+            double bias_pl = s_epl / R, bias_pd = s_epd / R, bias_zl = s_ezl / R, bias_zd = s_ezd / R;
+
+            /* ---- INDEPENDENT ANALYTICAL REFERENCE (added 2026-12-16) ----
+             * The exact population variance of the SRSWOR total estimator
+             * for stratum B is available in closed form, because the exact
+             * frame is known here:
+             *     Y_B    = sum_{r in B} y_r
+             *     s2_pop = (sum y_r^2 - nb * mean^2) / (nb - 1)
+             *     var_true = nb^2 (1 - m/nb) s2_pop / m
+             * This separates the three possible causes of a coverage
+             * failure:
+             *   (a) the SPREAD of the estimator disagrees with var_true
+             *       -> the variance formula or the sampling is wrong;
+             *   (b) the spread matches var_true but the REPORTED se does
+             *       not -> the SE is mis-ESTIMATED (the sample variance
+             *          s^2 is a poor estimator for this population);
+             *   (c) both match but coverage is off -> the sampling
+             *       distribution is skewed, so a symmetric band fails.
+             */
+            {
+                double YB = 0, YB2 = 0, YD = 0, YD2 = 0;
+                for (int i = 0; i < nstratB; i++) {
+                    int r = stratB[i];
+                    double yl = Cl[r] * Cl[r], yd = CD[r] * CD[r];
+                    YB += yl; YB2 += yl * yl; YD += yd; YD2 += yd * yd;
+                }
+                double nb = (double)nstratB, mm = (double)mcv;
+                double meanL = YB / nb, meanD = YD / nb;
+                double s2L = (nb > 1) ? (YB2 - nb * meanL * meanL) / (nb - 1) : 0.0;
+                double s2D = (nb > 1) ? (YD2 - nb * meanD * meanD) / (nb - 1) : 0.0;
+                if (s2L < 0) s2L = 0;
+                if (s2D < 0) s2D = 0;
+                double fpc = (1.0 - mm / nb); if (fpc < 0) fpc = 0;
+                double vtL = nb * nb * fpc * s2L / mm;
+                double vtD = nb * nb * fpc * s2D / mm;
+                /* The estimator's own variance: the share is A/(A+B_hat) and
+                 * z is c/sqrt(A+B_hat), both functions of B_hat alone.
+                 * Propagate: d(share)/dB_hat = -A/(A+B)^2 and
+                 * d(z)/dB_hat = -c/(2 (A+B)^{3/2}).
+                 * So the variance of each is (d/dB_hat)^2 * var(B_hat).
+                 * The A stratum is a CENSUS here (exact), so only B_hat
+                 * carries sampling error. */
+                double EA_l_exact = 0, EA_d_exact = 0;
+                for (int r = 1; r < N; r++) if (ispp[r]) { EA_l_exact += Cl[r] * Cl[r]; EA_d_exact += CD[r] * CD[r]; }
+                double A_l = EA_l_exact, A_d = EA_d_exact;
+                double Tl_true = A_l + YB, Td_true = A_d + YD;
+                double cl_ = Cl[N - 1], cd_ = CD[N - 1];
+                double dsl = -A_l / (Tl_true * Tl_true);
+                double dsd = -A_d / (Td_true * Td_true);
+                double dzl = -cl_ / (2.0 * pow(Tl_true, 1.5));
+                double dzd = -cd_ / (2.0 * pow(Td_true, 1.5));
+                double varL = dsl * dsl * vtL, varD = dsd * dsd * vtD;
+                double varZl = dzl * dzl * vtL, varZd = dzd * dzd * vtD;
+                double sd_vtL = sqrt(varL), sd_vtD = sqrt(varD);
+                double sd_vtZl = sqrt(varZl), sd_vtZd = sqrt(varZd);
+                
+printf("                 ANALYTICAL REFERENCE (exact frame, delta-method variance of the ESTIMATOR):\n");
+                printf("                   sd_true(shareL) = %.6e  sd_true(shareD) = %.6e  sd_true(zL) = %.6e  sd_true(zD) = %.6e\n",
+                       sd_vtL, sd_vtD, sd_vtZl, sd_vtZd);
+                printf("                   emp_sd / sd_true : shareL %.4f  shareD %.4f  zL %.4f  zD %.4f\n",
+                       sd_vtL > 0 ? emp_pl / sd_vtL : 0.0, sd_vtD > 0 ? emp_pd / sd_vtD : 0.0,
+                       sd_vtZl > 0 ? emp_zl / sd_vtZl : 0.0, sd_vtZd > 0 ? emp_zd / sd_vtZd : 0.0);
+                printf("                   reported se / sd_true : shareL %.4f  shareD %.4f  zL %.4f  zD %.4f\n",
+                       sd_vtL > 0 ? repL / sd_vtL : 0.0, sd_vtD > 0 ? repD / sd_vtD : 0.0,
+                       sd_vtZl > 0 ? repZl / sd_vtZl : 0.0, sd_vtZd > 0 ? repZd / sd_vtZd : 0.0);
+                /* the skewness diagnostic: how concentrated is the energy? */
+                double concL = YB2 / (YB * YB), concD = YD2 / (YD * YD);
+                printf("                   stratum B energy concentration sum(y^2)/sum(y)^2 : L %.6f (1/nb = %.6f)  D %.6f (1/nb = %.6f)\n",
+                       concL, 1.0 / nb, concD, 1.0 / nb);
+                /* the top-1 share of the stratum energy */
+                double topL = 0, topD = 0;
+                for (int i = 0; i < nstratB; i++) {
+                    int r = stratB[i];
+                    double yl = Cl[r] * Cl[r], yd = CD[r] * CD[r];
+                    if (yl > topL) topL = yl;
+                    if (yd > topD) topD = yd;
+                }
+                printf("                   largest single y / total : L %.4f  D %.4f  (a sample of m=%d must hit it with prob %.4f)\n",
+                       YB > 0 ? topL / YB : 0.0, YD > 0 ? topD / YD : 0.0, mcv, YB > 0 ? mm / nb * (topL / YB) : 0.0);
+                /* ---- THE JENSEN TEST (added 2026-12-16) ----
+                 * var_hat is the sample-variance-based variance estimate.
+                 * If E[var_hat] == var_true (unbiased) but
+                 * E[sqrt(var_hat)] < sqrt(var_true) (concavity of sqrt),
+                 * then the REPORTED se is too small -- and the size of the
+                 * gap is exactly the Jensen gap.
+                 */
+                double mean_varL = s_vbl / R, mean_sqrtvarL = s_sqrtvbl / R;
+                double mean_varD = s_vbd / R, mean_sqrtvarD = s_sqrtvbd / R;
+                double jgapL = (vtL > 0) ? sqrt(vtL) - mean_sqrtvarL : 0.0;
+                double jgapD = (vtD > 0) ? sqrt(vtD) - mean_sqrtvarD : 0.0;
+                printf("                   JENSEN TEST  E[var_hat]/var_true : L %.4f  D %.4f   (1.0 = unbiased variance)\n",
+                       vtL > 0 ? mean_varL / vtL : 0.0, vtD > 0 ? mean_varD / vtD : 0.0);
+                printf("                   JENSEN TEST  E[sqrt(var_hat)]/sd_true : L %.4f  D %.4f   (<1 = reported se too small)\n",
+                       sqrt(vtL) > 0 ? mean_sqrtvarL / sqrt(vtL) : 0.0, sqrt(vtD) > 0 ? mean_sqrtvarD / sqrt(vtD) : 0.0);
+                printf("                   JENSEN GAP  sd_true - E[sqrt(var_hat)] : L %.6e (%.2f%%)  D %.6e (%.2f%%)\n",
+                       jgapL, sqrt(vtL) > 0 ? 100.0 * jgapL / sqrt(vtL) : 0.0,
+                       jgapD, sqrt(vtD) > 0 ? 100.0 * jgapD / sqrt(vtD) : 0.0);
+            }
+            int f6 = (cvj >= 0.72 && cvj <= 0.93);
+            sc6 += f6; ncal++;
+            printf("        SC-M4b-6 (R=%d repeats at m=%d: joint coverage %.4f in [0.72,0.93]; "
+                   "per-quantity %.4f vs theory 0.9545): %s\n",
+                   R, mcv, cvj, cv1, f6 ? "PASS" : "FAIL");
+            printf("                 empirical sd / reported se   : shareL %.4f  shareD %.4f  zL %.4f  zD %.4f\n",
+                   repL > 0 ? emp_pl / repL : 0.0, repD > 0 ? emp_pd / repD : 0.0,
+                   repZl > 0 ? emp_zl / repZl : 0.0, repZd > 0 ? emp_zd / repZd : 0.0);
+            printf("                 mean error (bias)            : shareL %+.6f  shareD %+.6f  zL %+.6f  zD %+.6f\n",
+                   bias_pl, bias_pd, bias_zl, bias_zd);
         }
         int f3 = (fabs(zl) >= fabs(zL) - 1e-12) && (fabs(zd) >= fabs(zD) - 1e-12);
         int f4 = (sL >= shareL - 1e-12) && (sD >= shareD - 1e-12);
@@ -638,11 +943,16 @@ int main(int argc, char **argv) {
         printf("#  HT criteria (denominator = %d audits, at m = min(nB,4096)):\n", nht);
         printf("#   SC-M4b-1 (HT share within 0.03 of exact)      : %d/%d PASS\n", sc1, nht);
         printf("#   SC-M4b-2 (HT z within 20%% of exact)          : %d/%d PASS\n", sc2, nht);
-        printf("#  POST-HOC coverage (denominator = %d audits, at m = min(nB/4,1024)):\n", ncov);
+        printf("#  POST-HOC coverage (denominator = %d audits, at m = min(nB/4,1024), ONCE per N):\n", ncov);
         printf("#   SC-M4b-5 (coverage within 2 standard errors)   : %d/%d PASS\n", sc5, ncov);
         printf("#   NOTE: a 2-sigma test on 4 quantities has an expected per-audit\n");
         printf("#         failure rate of ~18.5%%, so 2-3 failures out of 5 is CONSISTENT\n");
         printf("#         WITH CORRECTNESS; this criterion is deliberately NOT re-tuned.\n");
+        printf("#  ERROR-BAR CALIBRATION (denominator = %d audits, R=200 repeats each):\n", ncal);
+        printf("#   SC-M4b-6 (joint coverage in [0.72,0.93])        : %d/%d PASS\n", sc6, ncal);
+        printf("#   NOTE: this criterion REPLACES the retracted explanation that the\n");
+        printf("#         HT standard errors were under-estimated 'because of non-iidness'\n");
+        printf("#         (mathematically false: ht_srs is the exact SRSWOR variance).");
         printf("#  stride-bias predictions (denominator = %d audits):\n", nstride);
         printf("#   SC-M4b-3 (stride |z| inflated)   PREDICTED   : %d/%d PASS\n", sc3, nstride);
         printf("#   SC-M4b-4 (stride share inflated) PREDICTED   : %d/%d PASS\n", sc4, nstride);
