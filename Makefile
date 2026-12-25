@@ -17,7 +17,8 @@ BINS := $(BUILD)/goldbach $(BUILD)/parity $(BUILD)/segmented $(BUILD)/brute.py \
         run-pintz-margin run-pintz-frontier run-pintz-factor \
         run-pintz-slope run-pintz-weight \
         run-paritybreak run-paritybreak-m1 run-paritybreak-m2 run-paritybreak-m3 \
-        run-paritybreak-m4 run-dilate run-dilate-big run-m4audit run-m4audit-scale
+        run-paritybreak-m4 run-dilate run-dilate-big run-dilate-cal \
+        run-m4audit run-m4audit-scale
 
 all: $(BINS)
 
@@ -233,10 +234,29 @@ run-paritybreak-m4: $(BUILD)/paritybreak
 	@tail -16 results/paritybreak_m4.txt
 
 run-dilate: $(BUILD)/dilate
-	$(BUILD)/dilate 102 110 138 180 302
+	$(BUILD)/dilate 102 110 138 180 302 > results/dilate_m1.txt 2>&1
+	@tail -20 results/dilate_m1.txt
 
 run-dilate-big: $(BUILD)/dilate
-	$(BUILD)/dilate big 102 202 502 1002 2002 5002 10002 20002 50002 100002 200002 500002 1000002
+	$(BUILD)/dilate big 102 202 502 1002 2002 5002 10002 20002 50002 100002 200002 500002 1000002 > results/dilate_big.txt 2>&1
+	@grep -E "^  =====|share on prime|Goldbach coordinate|error bars" results/dilate_big.txt | tail -40
+
+# The ERROR-BAR CALIBRATION (2026-12-26).  It re-runs the PRODUCTION
+# estimator with independent seeds and measures its own error bars
+# against the EXACT frame, per N.  It writes:
+#   results/dilate_cal.txt  the human-readable table
+#   results/dilate_cal.dat  the machine-readable calibration that the
+#                           production path reads back (so the numbers
+#                           in the report and the numbers in the code
+#                           cannot drift apart silently).
+# NOTE: the exit status is non-zero if any pre-registered criterion
+# fails.  SC-CAL-2 currently fails at 4 of the 5 sampling N -- that is
+# the honest result and it is NOT to be "fixed" by re-tuning.
+run-dilate-cal: $(BUILD)/dilate
+	@$(BUILD)/dilate cal -f -r 1200 102 202 502 1002 2002 5002 10002 20002 50002 100002 > results/dilate_cal.txt 2> results/dilate_cal.err; \
+	  rc=$$?; cat results/dilate_cal.txt; \
+	  if [ $$rc -ne 0 ]; then echo "--- stderr (the failures) ---"; cat results/dilate_cal.err; fi; \
+	  exit $$rc
 
 # M4 audit: recompute the frame-energy estimators on the EXACT frame and
 # measure the bias of the old (published) estimator against the truth.

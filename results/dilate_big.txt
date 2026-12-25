@@ -15,11 +15,12 @@
         36 prime-power r, 10 of them with B != 0.
   [M1]  G(N) = 226.001499   from PRIME PAIRS: 210.549837 (share 0.9316)   from all prime powers: 226.001499
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (exact, all dilations)
-        lambda: share on prime-power dilations = 0.335564   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.743191   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 82 of 101 sampled (density 0.8119)
-        Goldbach coordinate (r=N-1): G(N) = 226.001499  z_Lambda = 0.163402 | L(N) = -3.000000  z_lambda = -0.012541
+  [M4]  DECIDING: energy of the frame (stratified HT; A=35 prime powers m=35, B=65 units m=65)
+        lambda: share on prime-power dilations = 0.336900 +- 0.000000
+        Lambda: share on prime-power dilations = 0.736334 +- 0.000000
+        Goldbach coordinate (r=N-1): G(N) = 226.001499  z_Lambda = +0.163402 +- 0.000000 | L(N) = -3.000000  z_lambda = -0.012534 +- 0.000000
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: share err lambda 0.000104  Lambda 0.006857 -> PASS | z err lambda 0.000001  Lambda 0.002139 -> PASS
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -55,11 +56,12 @@
         60 prime-power r, 14 of them with B != 0.
   [M1]  G(N) = 282.928190   from PRIME PAIRS: 266.096164 (share 0.9405)   from all prime powers: 282.928190
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (exact, all dilations)
-        lambda: share on prime-power dilations = 0.282857   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.530435   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 201 of 201 sampled (density 1.0000)
-        Goldbach coordinate (r=N-1): G(N) = 282.928190  z_Lambda = 0.067027 | L(N) = -11.000000  z_lambda = -0.020948
+  [M4]  DECIDING: energy of the frame (stratified HT; A=60 prime powers m=60, B=140 units m=140)
+        lambda: share on prime-power dilations = 0.282478 +- 0.000000
+        Lambda: share on prime-power dilations = 0.532818 +- 0.000000
+        Goldbach coordinate (r=N-1): G(N) = 282.928190  z_Lambda = +0.067027 +- 0.000000 | L(N) = -11.000000  z_lambda = -0.020957 +- 0.000000
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: share err lambda 0.000124  Lambda 0.002383 -> PASS | z err lambda 0.000005  Lambda 0.000150 -> PASS
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -95,11 +97,12 @@
         114 prime-power r, 19 of them with B != 0.
   [M1]  G(N) = 727.434952   from PRIME PAIRS: 714.157931 (share 0.9817)   from all prime powers: 727.434952
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (exact, all dilations)
-        lambda: share on prime-power dilations = 0.215760   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.425161   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 500 of 501 sampled (density 0.9980)
-        Goldbach coordinate (r=N-1): G(N) = 727.434952  z_Lambda = 0.045285 | L(N) = 25.000000  z_lambda = 0.024547
+  [M4]  DECIDING: energy of the frame (stratified HT; A=114 prime powers m=114, B=386 units m=386)
+        lambda: share on prime-power dilations = 0.215471 +- 0.000000
+        Lambda: share on prime-power dilations = 0.426033 +- 0.000000
+        Goldbach coordinate (r=N-1): G(N) = 727.434952  z_Lambda = +0.045285 +- 0.000000 | L(N) = 25.000000  z_lambda = +0.024556 +- 0.000000
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: share err lambda 0.000130  Lambda 0.000872 -> PASS | z err lambda 0.000007  Lambda 0.000046 -> PASS
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -135,11 +138,12 @@
         193 prime-power r, 25 of them with B != 0.
   [M1]  G(N) = 2646.101241   from PRIME PAIRS: 2454.085839 (share 0.9274)   from all prime powers: 2646.101241
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (exact, all dilations)
-        lambda: share on prime-power dilations = 0.222337   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.523897   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 832 of 1001 sampled (density 0.8312)
-        Goldbach coordinate (r=N-1): G(N) = 2646.101241  z_Lambda = 0.049921 | L(N) = -23.000000  z_lambda = -0.009475
+  [M4]  DECIDING: energy of the frame (stratified HT; A=193 prime powers m=193, B=807 units m=807)
+        lambda: share on prime-power dilations = 0.222366 +- 0.000000
+        Lambda: share on prime-power dilations = 0.525202 +- 0.000000
+        Goldbach coordinate (r=N-1): G(N) = 2646.101241  z_Lambda = +0.049921 +- 0.000000 | L(N) = -23.000000  z_lambda = -0.009473 +- 0.000000
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: share err lambda 0.000020  Lambda 0.001306 -> PASS | z err lambda 0.000000  Lambda 0.000062 -> PASS
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -175,11 +179,12 @@
         333 prime-power r, 30 of them with B != 0.
   [M1]  G(N) = 3692.573936   from PRIME PAIRS: 3635.199937 (share 0.9845)   from all prime powers: 3692.573936
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (exact, all dilations)
-        lambda: share on prime-power dilations = 0.189006   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.434170   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 1692 of 2001 sampled (density 0.8456)
-        Goldbach coordinate (r=N-1): G(N) = 3692.573936  z_Lambda = 0.025474 | L(N) = -27.000000  z_lambda = -0.005395
+  [M4]  DECIDING: energy of the frame (stratified HT; A=333 prime powers m=333, B=1667 units m=1667)
+        lambda: share on prime-power dilations = 0.189011 +- 0.000000
+        Lambda: share on prime-power dilations = 0.434452 +- 0.000000
+        Goldbach coordinate (r=N-1): G(N) = 3692.573936  z_Lambda = +0.025474 +- 0.000000 | L(N) = -27.000000  z_lambda = -0.005395 +- 0.000000
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: share err lambda 0.000006  Lambda 0.000282 -> PASS | z err lambda 0.000000  Lambda 0.000008 -> PASS
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -215,11 +220,12 @@
         711 prime-power r, 42 of them with B != 0.
   [M1]  G(N) = 6218.188545   from PRIME PAIRS: 6046.105746 (share 0.9723)   from all prime powers: 6218.188545
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.588620   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.978628   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 717 of 717 sampled (density 1.0000)
-        Goldbach coordinate (r=N-1): G(N) = 6218.188545  z_Lambda = 0.022691 | L(N) = -3.000000  z_lambda = -0.000383
+  [M4]  DECIDING: energy of the frame (stratified HT; A=711 prime powers m=711, B=4289 units m=4096)
+        lambda: share on prime-power dilations = 0.158327 +- 0.004923
+        Lambda: share on prime-power dilations = 0.286661 +- 0.000904
+        Goldbach coordinate (r=N-1): G(N) = 6218.188545  z_Lambda = +0.012278 +- 0.000019 | L(N) = -3.000000  z_lambda = -0.000199 +- 0.000003
+        error bars: CALIBRATED (constant bars, results/dilate_cal.dat)
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -255,11 +261,12 @@
         1280 prime-power r, 51 of them with B != 0.
   [M1]  G(N) = 26576.777569   from PRIME PAIRS: 25836.150102 (share 0.9721)   from all prime powers: 26576.777569
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.562199   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.992587   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 1288 of 1290 sampled (density 0.9984)
-        Goldbach coordinate (r=N-1): G(N) = 26576.777569  z_Lambda = 0.024877 | L(N) = 149.000000  z_lambda = 0.009848
+  [M4]  DECIDING: energy of the frame (stratified HT; A=1280 prime powers m=1280, B=8720 units m=4096)
+        lambda: share on prime-power dilations = 0.147368 +- 0.026663
+        Lambda: share on prime-power dilations = 0.372372 +- 0.004961
+        Goldbach coordinate (r=N-1): G(N) = 26576.777569  z_Lambda = +0.015233 +- 0.000101 | L(N) = 149.000000  z_lambda = +0.005042 +- 0.000417
+        error bars: CALIBRATED (constant bars, results/dilate_cal.dat)
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -295,11 +302,12 @@
         2328 prime-power r, 66 of them with B != 0.
   [M1]  G(N) = 26936.483834   from PRIME PAIRS: 26803.259790 (share 0.9951)   from all prime powers: 26936.483834
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.619750   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.988996   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 2344 of 2346 sampled (density 0.9991)
-        Goldbach coordinate (r=N-1): G(N) = 26936.483834  z_Lambda = 0.013716 | L(N) = -103.000000  z_lambda = -0.003169
+  [M4]  DECIDING: energy of the frame (stratified HT; A=2328 prime powers m=2328, B=17672 units m=4096)
+        lambda: share on prime-power dilations = 0.146921 +- 0.021859
+        Lambda: share on prime-power dilations = 0.239909 +- 0.003072
+        Goldbach coordinate (r=N-1): G(N) = 26936.483834  z_Lambda = +0.006755 +- 0.000044 | L(N) = -103.000000  z_lambda = -0.001543 +- 0.000119
+        error bars: CALIBRATED (constant bars, results/dilate_cal.dat)
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -335,11 +343,12 @@
         5217 prime-power r, 84 of them with B != 0.
   [M1]  G(N) = 68942.759162   from PRIME PAIRS: 68779.637630 (share 0.9976)   from all prime powers: 68942.759162
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.623875   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.992394   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 5261 of 5264 sampled (density 0.9994)
-        Goldbach coordinate (r=N-1): G(N) = 68942.759162  z_Lambda = 0.009118 | L(N) = -251.000000  z_lambda = -0.003067
+  [M4]  DECIDING: energy of the frame (stratified HT; A=5217 prime powers m=4096, B=44783 units m=4096)
+        lambda: share on prime-power dilations = 0.151673 +- 0.027580
+        Lambda: share on prime-power dilations = 0.220303 +- 0.003144
+        Goldbach coordinate (r=N-1): G(N) = 68942.759162  z_Lambda = +0.004293 +- 0.000031 | L(N) = -251.000000  z_lambda = -0.001487 +- 0.000140
+        error bars: CALIBRATED (constant bars, results/dilate_cal.dat)
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -375,11 +384,12 @@
         9700 prime-power r, 108 of them with B != 0.
   [M1]  G(N) = 312438.295526   from PRIME PAIRS: 309531.249117 (share 0.9907)   from all prime powers: 312438.295526
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.620290   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.997120   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 9769 of 9793 sampled (density 0.9975)
-        Goldbach coordinate (r=N-1): G(N) = 312438.295526  z_Lambda = 0.009061 | L(N) = -867.000000  z_lambda = -0.005317
+  [M4]  DECIDING: energy of the frame (stratified HT; A=9700 prime powers m=4096, B=90300 units m=4096)
+        lambda: share on prime-power dilations = 0.137649 +- 0.030018
+        Lambda: share on prime-power dilations = 0.339673 +- 0.006538
+        Goldbach coordinate (r=N-1): G(N) = 312438.295526  z_Lambda = +0.005289 +- 0.000051 | L(N) = -867.000000  z_lambda = -0.002426 +- 0.000240
+        error bars: CALIBRATED (constant bars, results/dilate_cal.dat)
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -415,11 +425,12 @@
         18120 prime-power r, 136 of them with B != 0.
   [M1]  G(N) = 290302.897323   from PRIME PAIRS: 290052.667772 (share 0.9991)   from all prime powers: 290302.897323
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.636664   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.994341   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 18299 of 18310 sampled (density 0.9994)
-        Goldbach coordinate (r=N-1): G(N) = 290302.897323  z_Lambda = 0.004891 | L(N) = 129.000000  z_lambda = 0.000387
+  [M4]  DECIDING: energy of the frame (stratified HT; A=18120 prime powers m=4096, B=181880 units m=4096)
+        lambda: share on prime-power dilations = 0.143573 +- 0.025489
+        Lambda: share on prime-power dilations = 0.199419 +- 0.003027
+        Goldbach coordinate (r=N-1): G(N) = 290302.897323  z_Lambda = +0.002190 +- 0.000017 | L(N) = 129.000000  z_lambda = +0.000174 +- 0.000005
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -455,11 +466,12 @@
         41724 prime-power r, 186 of them with B != 0.
   [M1]  G(N) = 678802.900078   from PRIME PAIRS: 678644.087328 (share 0.9998)   from all prime powers: 678802.900078
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.632188   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.994198   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 42185 of 42198 sampled (density 0.9997)
-        Goldbach coordinate (r=N-1): G(N) = 678802.900078  z_Lambda = 0.003214 | L(N) = -391.000000  z_lambda = -0.000471
+  [M4]  DECIDING: energy of the frame (stratified HT; A=41724 prime powers m=4096, B=458276 units m=4096)
+        lambda: share on prime-power dilations = 0.136478 +- 0.046047
+        Lambda: share on prime-power dilations = 0.171050 +- 0.002484
+        Goldbach coordinate (r=N-1): G(N) = 678802.900078  z_Lambda = +0.001333 +- 0.000010 | L(N) = -391.000000  z_lambda = -0.000191 +- 0.000018
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
@@ -495,11 +507,12 @@
         78734 prime-power r, 236 of them with B != 0.
   [M1]  G(N) = 2673061.249148   from PRIME PAIRS: 2665215.544199 (share 0.9971)   from all prime powers: 2673061.249148
         -> EVEN N: the prime-pair part dominates; this IS a Goldbach measurement.
-  [M4]  DECIDING: energy of the frame (SAMPLED dilations)
-        lambda: share on prime-power dilations = 0.625855   (frame DENSE)
-        Lambda: share on prime-power dilations = 0.996454   (frame CONCENTRATED)
-        Lambda: nonzero coordinates 79506 of 79679 sampled (density 0.9978)
-        Goldbach coordinate (r=N-1): G(N) = 2673061.249148  z_Lambda = 0.003173 | L(N) = -1131.000000  z_lambda = -0.000688
+  [M4]  DECIDING: energy of the frame (stratified HT; A=78734 prime powers m=4096, B=921266 units m=4096)
+        lambda: share on prime-power dilations = 0.072347 +- 0.004224
+        Lambda: share on prime-power dilations = 0.231831 +- 0.004418
+        Goldbach coordinate (r=N-1): G(N) = 2673061.249148  z_Lambda = +0.001530 +- 0.000015 | L(N) = -1131.000000  z_lambda = -0.000310 +- 0.000008
+        error bars: NOT CALIBRATED (raw per-draw se; no calibration for this N) -- treat as indicative only
+  [M4b] EXACT-FRAME CHECK: skipped (N > 4004); the scale numbers carry the stated standard errors only.
   [M5]  STRUCTURAL EXCLUSION (Mangerel's eq. (4)):
         d      f          short-leg OK   long-leg bad        |E_d|/N        |D_d|/N
         (Lambda columns count only MEANINGFUL n, i.e. Lam(phi_d(n)) != 0;
