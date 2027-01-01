@@ -77,6 +77,7 @@ test: all
 	./$(BUILD)/goldbach verify 100000
 	./$(BUILD)/brute.py 2000
 	./$(BUILD)/segmented 1000000 1000
+	python3 tools/check_mode16_17_agree.py
 
 run-verify: $(BUILD)/goldbach
 	./$(BUILD)/goldbach verify 10000000 results/verify_1e7.json
