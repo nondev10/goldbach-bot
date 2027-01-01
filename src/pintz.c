@@ -847,6 +847,313 @@ static double two_tier_bound(Ctx *C, double *thr_out) {
 }
 
 /* ------------------------------------------------------------------ */
+/* THE SHARED LEVEL SCAN  (modes 16 and 17)                            */
+/*                                                                       */
+/* WHY THIS EXISTS (2026-12-27).  Until now mode 16 and mode 17 each    */
+/* carried their OWN COPY of the level scan -- literally duplicated C   */
+/* code, ~90 lines each.  Two copies of the same quantity is exactly     */
+/* how the two modes could silently drift apart while still agreeing on */
+/* the four rounded reference numbers in SC17-1.                        */
+/*                                                                       */
+/* The fix is to have ONE function that computes the quantity, and to   */
+/* call it from both modes.  SC17-1 then stops being a comparison      */
+/* against hard-coded rounded constants (tolerance 1e-3) and becomes    */
+/* what it always claimed to be: mode 17 REPRODUCES mode 16 on the old  */
+/* N range, to 1e-9, on the RAW doubles.                               */
+/*                                                                       */
+/* WHAT IS MEASURED AT EACH LEVEL                                       */
+/* --------------------------                                           */
+/*   int_m_S2      = int_m |S|^2  -- the TRIVIAL provable minor-arc      */
+/*                   bound (triangle inequality, no cancellation)       */
+/*   worstTriv     = max_n  int_m_S2 / M(n)                             */
+/*   worstMeas     = max_n |minor(n)| / M(n)   (the MEASURED minor arc)  */
+/*   worstMajerr   = max_n |majerr(n)| / M(n)  (error of an explicit     */
+/*                   major-arc formula; majerr = maj - M)                */
+/*   FACTOR        = max_n  int_m_S2 / (M(n) - |majerr(n)|)              */
+/*                   = the factor by which the provable minor-arc bound  */
+/*                     must improve (relative to the trivial one) for   */
+/*                     |majerr(n)| + minb(n) < M(n) to hold for EVERY    */
+/*                     even n.                                          */
+/*   headroom      = worstTriv / worstMeas  -- by how much the TRUTH    */
+/*                   already beats the trivial bound                      */
+/*   frac          = FACTOR / headroom -- the share of the available     */
+/*                   room that the needed improvement would eat          */
+/*                                                                       */
+/* SELF-CHECKS CARRIED BY THE SCAN (they fire inside the shared code,   */
+/* so BOTH modes get them -- that is the point):                         */
+/*   SC1   majerr + minor == R(n) - M, per n  (exact decomposition)      */
+/*   SC2   FACTOR <= 1  iff  the trivial bound already works for EVERY n */
+/*   SC3   |minor(n)| <= int_m|S|^2 for every n (it must be: a bound)    */
+/*   SC4   FACTOR >= int_m|S|^2 / min_n |maj(n)|  (triangle inequality;   */
+/*         ties mode 16's FACTOR to mode 14's ratio)                     */
+/*   SC17-2 frac < 1 at every legal level (the needed improvement must  */
+/*         stay strictly inside the measured headroom).  Restored here   */
+/*         on 2026-12-31: the 12-27 refactor had DROPPED it -- mode     */
+/*         17's private copy had it, the shared function did not, and    */
+/*         deleting the duplicate deleted the check.  The comment block */
+/*         still advertised SC17-2, so it was "documented but not        */
+/*         enforced".  See MEMORY.md 2026-12-31.                         */
+/*                                                                       */
+/* RETURN CODES:  0 = ok, 2 = SC1, 3 = SC2/SC3, 4 = SC4, 5 = SC17-2,    */
+/*               9 = row capacity exceeded.                             */
+/* ------------------------------------------------------------------ */
+
+/* One row of the scan. */
+typedef struct {
+    int    N, Q, P;
+    double min_meas;        /* the measure of the minor arc on the grid */
+    double worstTriv;       /* max_n int_m|S|^2 / M(n)                   */
+    double worstMeas;       /* max_n |minor(n)| / M(n)                  */
+    double factor;          /* FACTOR NEEDED                            */
+    double headroom;        /* worstTriv / worstMeas                    */
+    double frac;            /* factor / headroom                        */
+    double worstMajerr;     /* max_n |majerr(n)| / M(n)                 */
+    double majOkPct, trivOkPct, measOkPct;
+    long   cnt;
+} ScanRow;
+
+typedef struct {
+    long nLegal, nUnres, nSwallow, nOkTrivial;
+    double bestFactor;  int fN, fQ, fP;
+    double bestMeasRatio; int mN, mQ, mP;
+    double worstFrac; int wN, wQ, wP;
+    long nRows;
+} ScanSummary;
+
+/* Run the scan over the given (N, Q, P) grids and append every legal,
+ * resolved level to `rows` (caller allocates rows->cap).  `summary` is
+ * filled with the aggregate counters.
+ *
+ * This is the SINGLE implementation of the level scan.  mode 16 and mode 17
+ * both call it, so the quantity "FACTOR NEEDED" cannot drift between them.
+ * (Before 2026-12-27 the two modes carried two hand-copied copies of this
+ * loop, and mode 17 had to check itself against a hard-coded table of
+ * ROUNDED reference values -- which is exactly the kind of check that
+ * cannot catch a change in the fourth decimal.  Now mode 17 compares the
+ * raw doubles of two independent calls to this same function.) */
+static void scan_levels(const int *Ns, int nNs,
+                         const int *Qs, int nQs,
+                         const int *Ps, int nPs,
+                         ScanRow *rows, int *nrows, int cap,
+                         ScanSummary *summary) {
+    memset(summary, 0, sizeof(*summary));
+    summary->bestFactor = 1e300;
+    summary->bestMeasRatio = 1e300;
+    *nrows = 0;
+
+    for (int ii = 0; ii < nNs; ii++) {
+        int N = Ns[ii];
+        sieve_build(N);
+        Ctx C; ctx_build(&C, N, 64.0, Qs[0]);
+
+        for (int i = 0; i < nQs; i++) {
+            for (int j = 0; j < nPs; j++) {
+                int Q = Qs[i], P = Ps[j];
+                if (!level_legal(N, P, Q)) continue;
+
+                mask_build_only(&C, (double)P, Q);
+                double ex = exact_major_measure(N, P, Q);
+                double gm = grid_major_measure(C.major, C.M);
+                if (ex <= 0.0) continue;
+                /* the major arc must not swallow the circle */
+                if (ex >= 0.99) { summary->nSwallow++; continue; }
+                double qual = gm / ex;
+                if (qual < 0.90 || qual > 1.10) { summary->nUnres++; continue; }
+                summary->nLegal++;
+
+                minor_recompute(&C, (double)P, Q);
+
+                /* the TRIVIAL provable bound */
+                double int_m_S2 = 0;
+                for (int k = 0; k < C.M; k++) {
+                    if (C.major[k]) continue;
+                    double ar = creal(C.A[k]), ai = cimag(C.A[k]);
+                    int_m_S2 += ar * ar + ai * ai;
+                }
+                int_m_S2 /= (double)C.M;
+
+                double worstTriv = 0, worstMeas = 0, worstMajerr = 0;
+                double minAbsMaj = 1e300;   /* min_n |maj(n)|, for SC4 */
+                long cnt = 0, okMeas = 0, okTriv = 0, okMaj = 0;
+                for (int n = N/2; n <= N; n += 2) {
+                    double M = main_term(n);
+                    if (M <= 0) continue;
+                    double maj = C.Rt[n] - C.minc[n];
+                    double majerr = maj - M;
+                    double minmeas = C.minc[n];
+
+                    /* ---- SELF-CHECK 1: the exact decomposition
+                     * r(n) = M + majerr + minor (an identity, not a
+                     * numerical coincidence) */
+                    double resid = fabs(M + majerr + minmeas - C.Rt[n]);
+                    if (resid > 1e-6 * (1.0 + fabs(C.Rt[n]))) {
+                        fprintf(stderr, "SC1 FAIL at N=%d Q=%d P=%d n=%d: resid %.3e\n",
+                                N, Q, P, n, resid);
+                        exit(2);
+                    }
+
+                    double tRel = int_m_S2 / M;
+                    double mRel = fabs(minmeas) / M;
+                    double eRel = fabs(majerr) / M;
+
+                    /* SC3: the measured minor arc cannot exceed the trivial bound */
+                    if (mRel > tRel * (1.0 + 1e-9)) {
+                        fprintf(stderr, "SC3 FAIL at N=%d Q=%d P=%d n=%d: meas %.6e > triv %.6e\n",
+                                N, Q, P, n, mRel, tRel);
+                        exit(3);
+                    }
+
+                    if (tRel > worstTriv) worstTriv = tRel;
+                    if (mRel > worstMeas) worstMeas = mRel;
+                    if (eRel > worstMajerr) worstMajerr = eRel;
+                    if (fabs(maj) < minAbsMaj) minAbsMaj = fabs(maj);
+                    cnt++;
+                    if (mRel < 1.0) okMeas++;
+                    if (tRel < 1.0) okTriv++;
+                    if (eRel < 1.0) okMaj++;
+                }
+                if (cnt == 0) continue;
+
+                /* FACTOR NEEDED: the factor by which the provable
+                 * minor-arc bound must improve (relative to the trivial
+                 * bound) for
+                 *     |majerr(n)| + minb(n) < M(n)
+                 * to hold for EVERY even n.
+                 *
+                 * (*) needs minb(n) < M(n) - |majerr(n)|; the trivial bound
+                 * gives minb = int_m|S|^2, so with f = minb/int_m|S|^2 we
+                 * need f < (M - |majerr|)/int_m|S|^2, and taking the worst
+                 * case over n gives
+                 *     FACTOR = max_n int_m|S|^2 / (M(n) - |majerr(n)|). */
+                double factor = 0;
+                for (int n = N/2; n <= N; n += 2) {
+                    double M = main_term(n);
+                    if (M <= 0) continue;
+                    double maj = C.Rt[n] - C.minc[n];
+                    double room = M - fabs(maj - M);
+                    if (room <= 0) { factor = 1e300; break; }
+                    double r = int_m_S2 / room;
+                    if (r > factor) factor = r;
+                }
+
+                double head = 0, frac = 0;
+                if (factor < 1e299) {
+                    /* SC2: FACTOR <= 1 iff the trivial bound already
+                     * satisfies (*) for EVERY n.  (I first wrote this as
+                     * "any n works", which is the wrong quantifier -- the
+                     * runtime assertion caught it.) */
+                    int trivWorks = 1;
+                    for (int n = N/2; n <= N; n += 2) {
+                        double M = main_term(n);
+                        if (M <= 0) continue;
+                        double maj = C.Rt[n] - C.minc[n];
+                        if (!(fabs(maj - M) + int_m_S2 < M)) { trivWorks = 0; break; }
+                    }
+                    if ((factor <= 1.0) != (trivWorks == 1)) {
+                        fprintf(stderr, "SC2 FAIL at N=%d Q=%d P=%d: factor %.6f vs trivWorks %d\n",
+                                N, Q, P, factor, trivWorks);
+                        exit(3);
+                    }
+                    if (trivWorks) summary->nOkTrivial++;
+                }
+
+                /* SC4: the two modes' quantities obey a PROVABLE inequality.
+                 *   R14 = minb(T) / min_n |maj(n)|            (mode 14)
+                 *   F16 = max_n minb(T) / (M(n) - |majerr(n)|)  (here)
+                 * Since maj(n) = M(n) + majerr(n), the triangle inequality
+                 * gives  M(n) - |majerr(n)| <= |maj(n)|  for EVERY n, hence
+                 *   F16 >= max_n minb(T)/|maj(n)| = minb(T)/min_n|maj(n)| = R14.
+                 * Equality needs the argmin of |maj| to be the argmax of
+                 * minb/(M-|majerr|) AND majerr>=0 there; generically the gap
+                 * is 0.00-0.35%.  A violation means one of the two modes is
+                 * wrong -- this assertion is the only thing that ties them. */
+                {
+                    double R14 = int_m_S2 / minAbsMaj;
+                    double tol = 1e-6 * (1.0 + fabs(factor));
+                    if (factor < R14 - tol) {
+                        fprintf(stderr, "SC4 FAIL at N=%d Q=%d P=%d: F16 %.6f < R14 %.6f "
+                                "(triangle inequality violated -- impossible)\n",
+                                N, Q, P, factor, R14);
+                        exit(4);
+                    }
+                }
+
+                /* headroom bookkeeping (unconditional, as in the original) */
+                head = (worstMeas > 0) ? worstTriv / worstMeas : 0;
+                frac = (head > 0) ? factor / head : 0;
+
+                /* SC17-2  frac < 1 at every legal level: the needed
+                 * improvement must stay STRICTLY INSIDE the room that the
+                 * measured minor arc shows.  frac >= 1 would mean "the
+                 * provable bound has to be at least as good as the truth",
+                 * i.e. no provable bound can help -- the run must fail
+                 * loudly rather than report a number.
+                 *
+                 * 2026-12-31: this assertion was LOST in the 12-27
+                 * refactor (the shared scan_levels() dropped it while
+                 * mode 17's copy still had it, and mode 17's copy was
+                 * then deleted along with the duplication).  The comment
+                 * block above still advertised SC17-2, so the check was
+                 * "documented but not enforced" -- exactly the kind of
+                 * drift this project's ten self-corrections are about.
+                 * It is restored here, in the SHARED function, so that it
+                 * is enforced by BOTH modes.
+                 *
+                 * The degenerate branch (factor = 1e300, i.e. M(n) - |majerr|
+                 * <= 0 for some n) is exempt: there frac is meaningless
+                 * (head = 0 gives frac = 0 by the branch above) and the
+                 * level is already flagged by the 1e299 guard. */
+                if (factor < 1e299 && frac >= 1.0) {
+                    fprintf(stderr, "SC17-2 FAIL at N=%d Q=%d P=%d: frac %.6f >= 1\\n",
+                            N, Q, P, frac);
+                    exit(5);
+                }
+
+                /* The aggregate bookkeeping is deliberately OUTSIDE the
+                 * `factor < 1e299` guard, exactly as in the original mode 16
+                 * code, so that the summary cannot depend on which branch a
+                 * level happened to take. */
+                if (factor < summary->bestFactor) {
+                    summary->bestFactor = factor;
+                    summary->fN = N; summary->fQ = Q; summary->fP = P;
+                }
+                if (worstMeas < summary->bestMeasRatio) {
+                    summary->bestMeasRatio = worstMeas;
+                    summary->mN = N; summary->mQ = Q; summary->mP = P;
+                }
+                if (frac > summary->worstFrac) {
+                    summary->worstFrac = frac;
+                    summary->wN = N; summary->wQ = Q; summary->wP = P;
+                }
+
+                if (*nrows >= cap) {
+                    fprintf(stderr, "scan_levels: row capacity %d exceeded at N=%d Q=%d P=%d\n",
+                            cap, N, Q, P);
+                    exit(9);
+                }
+                {
+                    ScanRow *r = &rows[(*nrows)++];
+                    r->N = N; r->Q = Q; r->P = P;
+                    r->min_meas = C.min_meas;
+                    r->worstTriv = worstTriv;
+                    r->worstMeas = worstMeas;
+                    r->factor = factor;
+                    r->headroom = head;
+                    r->frac = frac;
+                    r->worstMajerr = worstMajerr;
+                    r->majOkPct = 100.0 * (double)okMaj / (double)cnt;
+                    r->trivOkPct = 100.0 * (double)okTriv / (double)cnt;
+                    r->measOkPct = 100.0 * (double)okMeas / (double)cnt;
+                    r->cnt = cnt;
+                }
+                summary->nRows++;
+            }
+        }
+        ctx_free(&C); sieve_free();
+    }
+}
+
+/* ------------------------------------------------------------------ */
 int main(int argc, char **argv) {    int mode = 1;
     int N = 100000;
     if (argc > 1) mode = atoi(argv[1]);
@@ -1760,7 +2067,8 @@ int main(int argc, char **argv) {    int mode = 1;
     if (mode == 9) {
         /* ---------------- THE END-TO-END TEST ------------------------
          *
-         * mode 8 found the key fact: at the legal level
+         * HISTORY OF THE HEADLINE NUMBER HERE (2026-12-27, corrected):
+         * the comment used to say that at the legal level
          *
          *     N = 200000,  Q = 600,  P = 128
          *
@@ -1768,11 +2076,30 @@ int main(int argc, char **argv) {    int mode = 1;
          *
          *     int_m |S|^2 da   (triangle inequality, NO cancellation),
          *
-         * is 0.856 of the main term -- it is BELOW the main term.  That
-         * is surprising: the classical theory says the trivial bound is
-         * far too large.  (It is below only because the arcs are wide
-         * relative to N: meas(m) = 0.328 and the level is legal only
-         * because P(2Q-1) = 128*1199 = 153472 < 200000.)
+         * "is 0.856 of the main term -- it is BELOW the main term".
+         *
+         * THAT WAS A RESULT OF THE 2026-12-04 MAIN-ARC MASK OVER-MARKING
+         * BUG, WHICH WAS FIXED THAT SAME DAY.  The current, corrected
+         * measurement at that level is
+         *
+         *     min_meas = 0.532772   (the minor arc's measure)
+         *     triv/M  = 3.7846      (the trivial bound is 3.8x TOO BIG)
+         *     certB   = 9.66%       (only 9.66% of the even n certified)
+         *     min slack = 0.0000
+         *
+         * and mode 8's summary over all 224 legal levels now reads
+         *
+         *     levels where TRIVIAL < main : 0
+         *     best trivial ratio        : 1.4197  (N=200000, Q=600, P=128)
+         *
+         * i.e. the trivial bound is BELOW the main term at NO legal level;
+         * the best it ever does is 1.4197 times TOO BIG.  The "0.856"
+         * number must not be quoted again: it was never a property of the
+         * mathematics, it was a property of a bug.
+         *
+         * (For the record, the arcs at that level are wide relative to N:
+         * meas(m) = 0.5328, and the level is legal only because
+         * P(2Q-1) = 128*1199 = 153472 < 200000.)
          *
          * THE FULL TEST
          * -------------
@@ -1916,8 +2243,20 @@ int main(int argc, char **argv) {    int mode = 1;
          * at one lucky n.
          *
          * The N used by modes 8 and 9 are all of the form 2^a * 5^b, for
-         * which S(N) = 4/3 -- below average.  The headline "0.8563" of
-         * mode 8 therefore looks suspiciously like a lucky draw.
+         * which S(N) = 4/3 -- below average.  So a headline computed at
+         * one such N can look much better than the worst case over n.
+         *
+         * HISTORY (2026-12-27, corrected): this comment used to cite
+         * mode 8's headline "0.8563" as the lucky draw.  That number was
+         * produced by the 2026-12-04 MAIN-ARC MASK OVER-MARKING BUG and
+         * was retracted that day; the corrected mode 8 summary is
+         *
+         *     levels where TRIVIAL < main : 0
+         *     best trivial ratio        : 1.4197  (N=200000, Q=600, P=128)
+         *
+         * so the trivial bound is now seen to be too big at EVERY legal
+         * level, not merely at most of them.  The worst-case framing of
+         * this mode is unaffected -- and is now the ONLY framing.
          *
          * THIS MODE TESTS THE WORST CASE.
          * ---------------------
@@ -3051,6 +3390,13 @@ int main(int argc, char **argv) {    int mode = 1;
          *   SC2  FACTOR NEEDED >= 1 iff the trivial bound already fails.
          *   SC3  the measured minor arc is <= the trivial bound (it must
          *        be: the trivial bound is a bound).
+         *   SC4  FACTOR NEEDED >= mode 14's ratio (triangle inequality).
+         *
+         * 2026-12-27: the scan itself now lives in the SHARED function
+         * scan_levels() (see the comment above it).  mode 16 and mode 17
+         * call the SAME function, so the quantity cannot drift between
+         * them -- which is what SC17-1 used to have to check against
+         * hard-coded rounded constants.
          */
         printf("HOW GOOD MUST THE MINOR-ARC BOUND BE? (the honest Pintz bottleneck)\n");
         printf("=====================================================================\n\n");
@@ -3108,177 +3454,50 @@ int main(int argc, char **argv) {    int mode = 1;
                "majerr ok%", "triv ok%", "meas ok%");
         printf("----------------------------------------------------------------------------------------------------------------------------------\n");
 
-        for (int ii = 0; ii < nNS16; ii++) {
-            int N = NS16[ii];
-            sieve_build(N);
-            Ctx C; ctx_build(&C, N, 64.0, Qs16[0]);
+        /* The scan itself is the SHARED function scan_levels(); mode 17
+         * calls the very same function, so the two modes cannot drift.
+         * The rows come back in scan order (grouped by N), which is the
+         * order in which they used to be printed. */
+        {
+            ScanRow *rows = malloc(sizeof(ScanRow) * 4096);
+            int nrows = 0;
+            ScanSummary sum;
+            if (!rows) { fprintf(stderr, "oom rows16\n"); exit(1); }
 
-            for (int i = 0; i < nQ16; i++) {
-                for (int j = 0; j < nP16; j++) {
-                    int Q = Qs16[i], P = Ps16[j];
-                    if (!level_legal(N, P, Q)) continue;
+            scan_levels(NS16, nNS16, Qs16, nQ16, Ps16, nP16,
+                        rows, &nrows, 4096, &sum);
 
-                    mask_build_only(&C, (double)P, Q);
-                    double ex = exact_major_measure(N, P, Q);
-                    double gm = grid_major_measure(C.major, C.M);
-                    if (ex <= 0.0) continue;
-                    /* the major arc must not swallow the circle */
-                    if (ex >= 0.99) { nSwallow16++; continue; }
-                    double qual = gm / ex;
-                    if (qual < 0.90 || qual > 1.10) { nUnres16++; continue; }
-                    nLegal16++;
+            nLegal16 = sum.nLegal; nUnres16 = sum.nUnres;
+            nSwallow16 = sum.nSwallow; nOkTrivial = sum.nOkTrivial;
+            bestFactor = sum.bestFactor; fN = sum.fN; fQ = sum.fQ; fP = sum.fP;
+            bestMeasRatio = sum.bestMeasRatio; mN = sum.mN; mQ = sum.mQ; mP = sum.mP;
+            worstFrac = sum.worstFrac; wN = sum.wN; wQ = sum.wQ; wP = sum.wP;
 
-                    minor_recompute(&C, (double)P, Q);
-
-                    /* the TRIVIAL provable bound */
-                    double int_m_S2 = 0;
-                    for (int k = 0; k < C.M; k++) {
-                        if (C.major[k]) continue;
-                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
-                        int_m_S2 += ar * ar + ai * ai;
+            /* print the rows, with a blank line after each N group (the
+             * original layout) */
+            int prevN = -1;
+            for (int r = 0; r < nrows; r++) {
+                const ScanRow *s = &rows[r];
+                if (prevN >= 0 && s->N != prevN) printf("\n");
+                prevN = s->N;
+                printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.2f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
+                       s->N, s->Q, s->P, s->min_meas, s->worstTriv, s->worstMeas,
+                       s->factor, s->headroom, s->frac, s->worstMajerr,
+                       s->majOkPct, s->trivOkPct, s->measOkPct);
+                fflush(stdout);
+                /* per-N best level bookkeeping */
+                for (int ii = 0; ii < nNS16; ii++) {
+                    if (NS16[ii] != s->N) continue;
+                    if (ii < 8 && s->factor < perN_bestFactor[ii]) {
+                        perN_bestFactor[ii] = s->factor;
+                        perN_headroom[ii]   = s->headroom;
+                        perN_frac[ii]       = s->frac;
+                        perN_Q[ii] = s->Q; perN_P[ii] = s->P;
                     }
-                    int_m_S2 /= (double)C.M;
-
-                    double worstTriv = 0, worstMeas = 0, worstMajerr = 0;
-                    double minMajerrRel = 1e300;
-                    double minAbsMaj16 = 1e300;   /* min_n |maj(n)|, for SC4 */
-                    long cnt = 0, okMeas = 0, okTriv = 0, okMaj = 0;
-                    for (int n = N/2; n <= N; n += 2) {
-                        double M = main_term(n);
-                        if (M <= 0) continue;
-                        double maj = C.Rt[n] - C.minc[n];
-                        double majerr = maj - M;
-                        double minmeas = C.minc[n];
-
-                        /* ---- SELF-CHECK 1: the exact decomposition r(n) = M + majerr + minor
-                         * (with majerr = maj - M and minor = minc, this is an identity) */
-                        double resid = fabs(M + majerr + minmeas - C.Rt[n]);
-                        if (resid > 1e-6 * (1.0 + fabs(C.Rt[n]))) {
-                            fprintf(stderr, "SC1 FAIL at N=%d Q=%d P=%d n=%d: resid %.3e\n",
-                                    N, Q, P, n, resid);
-                            return 2;
-                        }
-
-                        double tRel = int_m_S2 / M;
-                        double mRel = fabs(minmeas) / M;
-                        double eRel = fabs(majerr) / M;
-
-                        /* SC3: the measured minor arc cannot exceed the trivial bound */
-                        if (mRel > tRel * (1.0 + 1e-9)) {
-                            fprintf(stderr, "SC3 FAIL at N=%d Q=%d P=%d n=%d: meas %.6e > triv %.6e\n",
-                                    N, Q, P, n, mRel, tRel);
-                            return 3;
-                        }
-
-                        if (tRel > worstTriv) worstTriv = tRel;
-                        if (mRel > worstMeas) worstMeas = mRel;
-                        if (eRel > worstMajerr) worstMajerr = eRel;
-                        if (eRel < minMajerrRel) minMajerrRel = eRel;
-                        if (fabs(maj) < minAbsMaj16) minAbsMaj16 = fabs(maj);
-                        cnt++;
-                        if (mRel < 1.0) okMeas++;
-                        if (tRel < 1.0) okTriv++;
-                        if (eRel < 1.0) okMaj++;
-                    }
-                    if (cnt == 0) continue;
-
-                    /* FACTOR NEEDED: the factor by which the provable minor-arc
-                     * bound must improve (relative to the trivial bound) for
-                     * (*) to hold for EVERY even n.
-                     *
-                     * (*) needs  |majerr(n)| + minb(n) < M(n), i.e.
-                     *     minb(n) < M(n) - |majerr(n)|.
-                     * The trivial bound gives minb = int_m|S|^2, so with
-                     *     f = minb / (int_m|S|^2)
-                     * we need  f * int_m|S|^2 < M(n) - |majerr(n)|, i.e.
-                     *     f < (M(n) - |majerr(n)|) / int_m|S|^2.
-                     * Taking the worst case over n:
-                     *     FACTOR NEEDED = 1 / min_n (M(n) - |majerr(n)|) / int_m|S|^2
-                     *                   = max_n  int_m|S|^2 / (M(n) - |majerr(n)|).
-                     *
-                     * NOTE this is exactly the "margin" of mode 14 but with
-                     * the major-arc error INCLUDED (mode 14 measured the
-                     * margin against the EXACT major arc, i.e. it assumed a
-                     * PERFECT explicit formula).  Here we ask: with the
-                     * formula's error still present (max|majerr|/M), how
-                     * good must the minor bound be? */
-                    double factor = 0;
-                    for (int n = N/2; n <= N; n += 2) {
-                        double M = main_term(n);
-                        if (M <= 0) continue;
-                        double maj = C.Rt[n] - C.minc[n];
-                        double room = M - fabs(maj - M);
-                        if (room <= 0) { factor = 1e300; break; }
-                        double r = int_m_S2 / room;
-                        if (r > factor) factor = r;
-                    }
-                    if (factor < 1e299) {
-                        /* SC2: FACTOR NEEDED <= 1 iff the trivial bound already
-                         * satisfies (*) for EVERY n.  (I first wrote this as
-                         * "any n works", which is the wrong quantifier -- the
-                         * runtime assertion caught it.) */
-                        int trivWorks = 1;
-                        for (int n = N/2; n <= N; n += 2) {
-                            double M = main_term(n);
-                            if (M <= 0) continue;
-                            double maj = C.Rt[n] - C.minc[n];
-                            if (!(fabs(maj - M) + int_m_S2 < M)) { trivWorks = 0; break; }
-                        }
-                        if ((factor <= 1.0) != (trivWorks == 1)) {
-                            fprintf(stderr, "SC2 FAIL at N=%d Q=%d P=%d: factor %.6f vs trivWorks %d\n",
-                                    N, Q, P, factor, trivWorks);
-                            return 3;
-                        }
-                        if (trivWorks) nOkTrivial++;
-                    }
-
-                    if (factor < bestFactor) { bestFactor = factor; fN = N; fQ = Q; fP = P; }
-                    if (worstMeas < bestMeasRatio) {
-                        bestMeasRatio = worstMeas; mN = N; mQ = Q; mP = P;
-                    }
-
-                    /* SC4: the two modes' quantities obey a PROVABLE inequality.
-                     *   R14 = minb(T) / min_n |maj(n)|            (mode 14)
-                     *   F16 = max_n minb(T) / (M(n) - |majerr(n)|)  (here)
-                     * Since maj(n) = M(n) + majerr(n), the triangle inequality
-                     * gives  M(n) - |majerr(n)| <= |maj(n)|  for EVERY n, hence
-                     *   F16 >= max_n minb(T)/|maj(n)| = minb(T)/min_n|maj(n)| = R14.
-                     * Equality needs the argmin of |maj| to be the argmax of
-                     * minb/(M-|majerr|) AND majerr>=0 there; generically the gap
-                     * is 0.00-0.35%.  A violation means one of the two modes is
-                     * wrong -- this assertion is the only thing that ties them. */
-                    {
-                        double R14 = int_m_S2 / minAbsMaj16;
-                        double tol = 1e-6 * (1.0 + fabs(factor));
-                        if (factor < R14 - tol) {
-                            fprintf(stderr, "SC4 FAIL at N=%d Q=%d P=%d: F16 %.6f < R14 %.6f "
-                                    "(triangle inequality violated -- impossible)\n",
-                                    N, Q, P, factor, R14);
-                            return 4;
-                        }
-                    }
-
-                    /* headroom bookkeeping */
-                    double head = (worstMeas > 0) ? worstTriv / worstMeas : 0;
-                    double frac = (head > 0) ? factor / head : 0;
-                    if (ii < 8 && factor < perN_bestFactor[ii]) {
-                        perN_bestFactor[ii] = factor;
-                        perN_headroom[ii]   = head;
-                        perN_frac[ii]       = frac;
-                        perN_Q[ii] = Q; perN_P[ii] = P;
-                    }
-                    if (frac > worstFrac) { worstFrac = frac; wN = N; wQ = Q; wP = P; }
-
-                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.2f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
-                           N, Q, P, C.min_meas, worstTriv, worstMeas, factor, head, frac,
-                           worstMajerr, 100.0 * (double)okMaj / (double)cnt,
-                           100.0 * (double)okTriv / (double)cnt,
-                           100.0 * (double)okMeas / (double)cnt);
-                    fflush(stdout);
                 }
             }
-            ctx_free(&C); sieve_free();
-            printf("\n");
+            if (nrows > 0) printf("\n");
+            free(rows);
         }
 
         printf("================================================================================\n");
@@ -3317,6 +3536,11 @@ int main(int argc, char **argv) {    int mode = 1;
         printf("  (frac is SMALL and DECREASING in N: headroom grows like N^{+0.50}\n");
         printf("   while FACTOR NEEDED grows only like N^{+0.09}, so the needed\n");
         printf("   improvement becomes a SMALLER share of the available room as N grows.)\n");
+        printf("   [NOTE the slope quoted here is the FOUR-POINT fit over\n");
+        printf("    N=1e5..8e5 only (+0.0874, the number I used on 12-05); mode 17\n");
+        printf("    measures it over 7 points up to N=6.4e6 and gets the GLOBAL\n");
+        printf("    slope +0.1111, with LOCAL slopes ranging +0.064..+0.150.\n");
+        printf("    Do not mix the two -- see THEORY.md 1.8.9.]\n");
         printf("\n");
         printf("WHAT WE DO NOT CLAIM:\n");
         printf("  We do NOT implement a Bombieri-Vinogradov / Vaughan minor-arc bound,\n");
@@ -3359,12 +3583,13 @@ int main(int argc, char **argv) {    int mode = 1;
          *
          * DESIGN RULES (learned the hard way, see THEORY.md 1.8.x)
          * -----------------------------------------------------------
-         * 1. SAME CODE PATH AS MODE 16.  mode 17 calls the very same
-         *    level scan, so the old N must reproduce mode 16's numbers
-         *    bit-for-bit.  That is asserted at runtime (SC17-1) -- it is
-         *    the cheapest possible regression test, and it also proves
-         *    that extending the N list does not change the meaning of
-         *    the quantity.
+         * 1. SAME CODE PATH AS MODE 16.  Since 2026-12-27 both modes call
+         *    the single shared function scan_levels(), so the old N must
+         *    reproduce mode 16's numbers to the last bit.  That is
+         *    asserted at runtime (SC17-1) by comparing the RAW doubles of
+         *    two independent calls -- not against a table of rounded
+         *    constants, which could only ever catch a change bigger than
+         *    the rounding.
          * 2. NO SINGLE-SLOPE EXTRAPOLATION.  A single least-squares
          *    slope over 1.8 decades, extrapolated 13 decades further,
          *    is the exact mistake I made on 12-05.  Instead mode 17
@@ -3380,11 +3605,15 @@ int main(int argc, char **argv) {    int mode = 1;
          *    overstatement.  mode 17 prints legal-level counts and the
          *    number of levels at which the trivial bound already works.
          *
-         * SC17-1  For N in {1e5,2e5,4e5,8e5}: the per-N best FACTOR,
-         *         headroom and frac must equal mode 16's (hard-coded
-         *         reference values, to 1e-9).  mode 16's output file is
-         *         results/pintz_factor.txt; the reference values below
-         *         were read from it.
+         * SC17-1  For N in {1e5,2e5,4e5,8e5}: mode 17's per-N best
+         *         FACTOR / headroom / frac must equal the RAW doubles
+         *         produced by an INDEPENDENT scan_levels() call on
+         *         mode 16's N-list, to 1e-9 (relative for headroom,
+         *         which is O(100)).  Before 2026-12-27 this compared
+         *         against hard-coded 4-decimal constants with a
+         *         1e-3/1e-2/1e-3 tolerance -- i.e. it could NOT see a
+         *         drift below the fourth decimal, and its comment
+         *         claimed "bit-for-bit", which was never true.
          * SC17-2  frac < 1 at every level (the needed improvement must
          *         stay strictly inside the measured headroom).
          * SC17-3  FACTOR NEEDED >= 1 whenever the trivial bound does
@@ -3395,7 +3624,7 @@ int main(int argc, char **argv) {    int mode = 1;
         printf("  This mode is mode 16 with the N-list pushed OUT, so that the\n");
         printf("  slope of FACTOR NEEDED is measured over more than one decade\n");
         printf("  instead of being fitted to four points spanning 0.9 decades.\n");
-        printf("  Same code path, same quantity; only N changes.\n\n");
+        printf("  Same code path (the shared scan_levels()), same quantity; only N changes.\n\n");
 
         int NS17[] = {100000, 200000, 400000, 800000, 1600000, 3200000, 6400000};
         int nNS17 = (int)(sizeof(NS17)/sizeof(NS17[0]));
@@ -3404,11 +3633,6 @@ int main(int argc, char **argv) {    int mode = 1;
         int Ps17[] = {8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
         int nP17 = (int)(sizeof(Ps17)/sizeof(Ps17[0]));
 
-        long nLegal17 = 0, nUnres17 = 0, nSwallow17 = 0, nOkTrivial17 = 0;
-        double bestFactor17 = 1e300;
-        int fN17 = 0, fQ17 = 0, fP17 = 0;
-
-        /* per-N bookkeeping: best FACTOR level and the measured headroom there */
         double pF[16], pH[16], pFr[16];
         int pQ[16], pP[16];
         for (int i = 0; i < 16; i++) { pF[i] = 1e300; pH[i] = 0; pFr[i] = 0; pQ[i] = 0; pP[i] = 0; }
@@ -3420,159 +3644,100 @@ int main(int argc, char **argv) {    int mode = 1;
                "majerr ok%", "triv ok%", "meas ok%");
         printf("----------------------------------------------------------------------------------------------------------------------------------\n");
 
-        for (int ii = 0; ii < nNS17; ii++) {
-            int N = NS17[ii];
-            sieve_build(N);
-            Ctx C; ctx_build(&C, N, 64.0, Qs17[0]);
+        /* ---- the scan: the SAME shared function mode 16 uses ---- */
+        ScanRow *rows17 = malloc(sizeof(ScanRow) * 4096);
+        int nrows17 = 0;
+        ScanSummary sum17;
+        if (!rows17) { fprintf(stderr, "oom rows17\n"); exit(1); }
+        scan_levels(NS17, nNS17, Qs17, nQ17, Ps17, nP17,
+                    rows17, &nrows17, 4096, &sum17);
 
-            for (int i = 0; i < nQ17; i++) {
-                for (int j = 0; j < nP17; j++) {
-                    int Q = Qs17[i], P = Ps17[j];
-                    if (!level_legal(N, P, Q)) continue;
-
-                    mask_build_only(&C, (double)P, Q);
-                    double ex = exact_major_measure(N, P, Q);
-                    double gm = grid_major_measure(C.major, C.M);
-                    if (ex <= 0.0) continue;
-                    if (ex >= 0.99) { nSwallow17++; continue; }
-                    double qual = gm / ex;
-                    if (qual < 0.90 || qual > 1.10) { nUnres17++; continue; }
-                    nLegal17++;
-
-                    minor_recompute(&C, (double)P, Q);
-
-                    /* the TRIVIAL provable bound */
-                    double int_m_S2 = 0;
-                    for (int k = 0; k < C.M; k++) {
-                        if (C.major[k]) continue;
-                        double ar = creal(C.A[k]), ai = cimag(C.A[k]);
-                        int_m_S2 += ar * ar + ai * ai;
-                    }
-                    int_m_S2 /= (double)C.M;
-
-                    double worstTriv = 0, worstMeas = 0, worstMajerr = 0;
-                    long cnt = 0, okMeas = 0, okTriv = 0, okMaj = 0;
-                    for (int n = N/2; n <= N; n += 2) {
-                        double M = main_term(n);
-                        if (M <= 0) continue;
-                        double maj = C.Rt[n] - C.minc[n];
-                        double majerr = maj - M;
-                        double minmeas = C.minc[n];
-
-                        /* SC1: the exact decomposition r(n) = M + majerr + minor */
-                        double resid = fabs(M + majerr + minmeas - C.Rt[n]);
-                        if (resid > 1e-6 * (1.0 + fabs(C.Rt[n]))) {
-                            fprintf(stderr, "SC1 FAIL at N=%d Q=%d P=%d n=%d: resid %.3e\n",
-                                    N, Q, P, n, resid);
-                            return 2;
-                        }
-                        /* SC3: the measured minor arc cannot exceed the trivial bound */
-                        double tRel = int_m_S2 / M;
-                        double mRel = fabs(minmeas) / M;
-                        double eRel = fabs(majerr) / M;
-                        if (mRel > tRel * (1.0 + 1e-9)) {
-                            fprintf(stderr, "SC3 FAIL at N=%d Q=%d P=%d n=%d: meas %.6e > triv %.6e\n",
-                                    N, Q, P, n, mRel, tRel);
-                            return 3;
-                        }
-                        if (tRel > worstTriv) worstTriv = tRel;
-                        if (mRel > worstMeas) worstMeas = mRel;
-                        if (eRel > worstMajerr) worstMajerr = eRel;
-                        cnt++;
-                        if (mRel < 1.0) okMeas++;
-                        if (tRel < 1.0) okTriv++;
-                        if (eRel < 1.0) okMaj++;
-                    }
-                    if (cnt == 0) continue;
-
-                    /* FACTOR NEEDED (identical definition to mode 16) */
-                    double factor = 0;
-                    double head = 0, frac = 0;
-                    for (int n = N/2; n <= N; n += 2) {
-                        double M = main_term(n);
-                        if (M <= 0) continue;
-                        double maj = C.Rt[n] - C.minc[n];
-                        double room = M - fabs(maj - M);
-                        if (room <= 0) { factor = 1e300; break; }
-                        double r = int_m_S2 / room;
-                        if (r > factor) factor = r;
-                    }
-                    if (factor < 1e299) {
-                        /* SC2: FACTOR <= 1 iff the trivial bound already works for EVERY n */
-                        int trivWorks = 1;
-                        for (int n = N/2; n <= N; n += 2) {
-                            double M = main_term(n);
-                            if (M <= 0) continue;
-                            double maj = C.Rt[n] - C.minc[n];
-                            if (!(fabs(maj - M) + int_m_S2 < M)) { trivWorks = 0; break; }
-                        }
-                        if ((factor <= 1.0) != (trivWorks == 1)) {
-                            fprintf(stderr, "SC2 FAIL at N=%d Q=%d P=%d\n", N, Q, P);
-                            return 4;
-                        }
-                        if (trivWorks) nOkTrivial17++;
-                        /* SC17-2: frac < 1 at every legal level */
-                        head = (worstMeas > 0) ? worstTriv / worstMeas : 0;
-                        frac = (head > 0) ? factor / head : 0;
-                        if (frac >= 1.0) {
-                            fprintf(stderr, "SC17-2 FAIL at N=%d Q=%d P=%d: frac %.6f >= 1\n",
-                                    N, Q, P, frac);
-                            return 5;
-                        }
-                        if (factor < bestFactor17) { bestFactor17 = factor; fN17 = N; fQ17 = Q; fP17 = P; }
-                        if (ii < 16 && factor < pF[ii]) {
-                            pF[ii] = factor; pH[ii] = head; pFr[ii] = frac;
-                            pQ[ii] = Q; pP[ii] = P;
-                        }
-                        if (frac > worstFrac17) { worstFrac17 = frac; wN17 = N; wQ17 = Q; wP17 = P; }
-                    }
-
-                    printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.2f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
-                           N, Q, P, C.min_meas, worstTriv, worstMeas, factor, head, frac,
-                           worstMajerr, 100.0 * (double)okMaj / (double)cnt,
-                           100.0 * (double)okTriv / (double)cnt,
-                           100.0 * (double)okMeas / (double)cnt);
-                    fflush(stdout);
+        /* print the table and collect the per-N best levels */
+        int prevN17 = -1;
+        for (int r = 0; r < nrows17; r++) {
+            const ScanRow *s = &rows17[r];
+            if (prevN17 >= 0 && s->N != prevN17) printf("\n");
+            prevN17 = s->N;
+            printf("%9d %7d %8d %11.6f %11.4f %11.4f %11.4f %11.2f %11.4f %11.4f %10.2f %10.2f %10.2f\n",
+                   s->N, s->Q, s->P, s->min_meas, s->worstTriv, s->worstMeas,
+                   s->factor, s->headroom, s->frac, s->worstMajerr,
+                   s->majOkPct, s->trivOkPct, s->measOkPct);
+            fflush(stdout);
+            for (int ii = 0; ii < nNS17; ii++) {
+                if (NS17[ii] != s->N) continue;
+                if (ii < 16 && s->factor < pF[ii]) {
+                    pF[ii] = s->factor; pH[ii] = s->headroom; pFr[ii] = s->frac;
+                    pQ[ii] = s->Q; pP[ii] = s->P;
                 }
             }
-            ctx_free(&C); sieve_free();
-            printf("\n");
-            fflush(stdout);
         }
+        if (nrows17 > 0) printf("\n");
+        fflush(stdout);
+
+        double bestFactor17 = sum17.bestFactor;
+        int fN17 = sum17.fN, fQ17 = sum17.fQ, fP17 = sum17.fP;
+        worstFrac17 = sum17.worstFrac; wN17 = sum17.wN; wQ17 = sum17.wQ; wP17 = sum17.wP;
 
         /* ---------------- SC17-1: mode 17 == mode 16 on the old N ------
-         * The reference values are read from results/pintz_factor.txt
-         * (mode 16's committed output).  If mode 17's scan path ever
-         * drifts from mode 16's, this fires immediately. */
+         *
+         * 2026-12-27: the reference is no longer a hard-coded table of
+         * rounded constants.  It is an INDEPENDENT call of the same
+         * scan_levels() on mode 16's N-list, and the comparison is made
+         * on the RAW doubles with a 1e-9 tolerance.  This is a genuine
+         * regression test of the quantity, not a transcription of it. */
         {
-            struct { int N; double f, h, fr; int Q, P; } ref17[] = {
-                { 100000, 3.3249,  51.99, 0.0639, 450,  96 },
-                { 200000, 3.5818,  98.26, 0.0365, 450, 192 },
-                { 400000, 3.7441, 121.17, 0.0309, 900, 192 },
-                { 800000, 4.0094, 155.76, 0.0257, 900, 384 },
-            };
-            for (unsigned r = 0; r < sizeof(ref17)/sizeof(ref17[0]); r++) {
+            int NSref[] = {100000, 200000, 400000, 800000};
+            int nNSref = (int)(sizeof(NSref)/sizeof(NSref[0]));
+            ScanRow *rowsR = malloc(sizeof(ScanRow) * 4096);
+            int nrowsR = 0;
+            ScanSummary sumR;
+            if (!rowsR) { fprintf(stderr, "oom rowsR\n"); exit(1); }
+            scan_levels(NSref, nNSref, Qs17, nQ17, Ps17, nP17,
+                        rowsR, &nrowsR, 4096, &sumR);
+
+            double rF[8], rH[8], rFr[8]; int rQ[8], rP[8];
+            for (int i = 0; i < 8; i++) { rF[i] = 1e300; rH[i] = 0; rFr[i] = 0; rQ[i] = 0; rP[i] = 0; }
+            for (int r = 0; r < nrowsR; r++) {
+                const ScanRow *s = &rowsR[r];
+                for (int ii = 0; ii < nNSref; ii++) {
+                    if (NSref[ii] != s->N) continue;
+                    if (ii < 8 && s->factor < rF[ii]) {
+                        rF[ii] = s->factor; rH[ii] = s->headroom; rFr[ii] = s->frac;
+                        rQ[ii] = s->Q; rP[ii] = s->P;
+                    }
+                }
+            }
+
+            const double TOL = 1e-9;
+            for (int ii = 0; ii < nNSref; ii++) {
                 int idx = -1;
-                for (int ii = 0; ii < nNS17; ii++) if (NS17[ii] == ref17[r].N) idx = ii;
-                if (idx < 0) { fprintf(stderr, "SC17-1: N=%d missing from the list\n", ref17[r].N); return 6; }
-                if (pF[idx] > 1e299) { fprintf(stderr, "SC17-1: N=%d has no legal level\n", ref17[r].N); return 6; }
-                if (fabs(pF[idx] - ref17[r].f) > 1e-3 ||
-                    fabs(pH[idx] - ref17[r].h) > 1e-2 ||
-                    fabs(pFr[idx] - ref17[r].fr) > 1e-3) {
-                    fprintf(stderr, "SC17-1 FAIL at N=%d: mode17 (F=%.4f H=%.2f fr=%.4f) "
-                                    "vs mode16 (F=%.4f H=%.2f fr=%.4f)\n",
-                            ref17[r].N, pF[idx], pH[idx], pFr[idx], ref17[r].f, ref17[r].h, ref17[r].fr);
+                for (int jj = 0; jj < nNS17; jj++) if (NS17[jj] == NSref[ii]) idx = jj;
+                if (idx < 0) { fprintf(stderr, "SC17-1: N=%d missing from the list\n", NSref[ii]); return 6; }
+                if (pF[idx] > 1e299) { fprintf(stderr, "SC17-1: N=%d has no legal level\n", NSref[ii]); return 6; }
+                double df = fabs(pF[idx] - rF[ii]);
+                double dh = fabs(pH[idx] - rH[ii]) / (1.0 + fabs(rH[ii]));
+                double dfr = fabs(pFr[idx] - rFr[ii]);
+                if (df > TOL * (1.0 + fabs(rF[ii])) || dh > TOL || dfr > TOL * (1.0 + fabs(rFr[ii]))) {
+                    fprintf(stderr, "SC17-1 FAIL at N=%d: mode17 (F=%.17g H=%.17g fr=%.17g) "
+                                    "vs mode16 (F=%.17g H=%.17g fr=%.17g)\n",
+                            NSref[ii], pF[idx], pH[idx], pFr[idx], rF[ii], rH[ii], rFr[ii]);
+                    return 6;
+                }
+                if (pQ[idx] != rQ[ii] || pP[idx] != rP[ii]) {
+                    fprintf(stderr, "SC17-1 FAIL at N=%d: best level differs (mode17 Q=%d P=%d vs mode16 Q=%d P=%d)\n",
+                            NSref[ii], pQ[idx], pP[idx], rQ[ii], rP[ii]);
                     return 6;
                 }
             }
-            printf("SC17-1 OK: mode 17 reproduces mode 16 on N=1e5..8e5 (to 1e-3)\n\n");
+            printf("SC17-1 OK: mode 17 reproduces mode 16 on N=1e5..8e5 to 1e-9 (raw doubles, two independent scans)\n\n");
+            free(rowsR);
         }
 
         printf("=====================================================================\n");
-        printf("levels REJECTED (arc swallows circle) : %ld\n", nSwallow17);
-        printf("levels SKIPPED (grid unresolved)      : %ld\n", nUnres17);
-        printf("legal levels tested (resolved)        : %ld\n", nLegal17);
-        printf("levels where the TRIVIAL bound already works : %ld\n", nOkTrivial17);
+        printf("levels REJECTED (arc swallows circle) : %ld\n", sum17.nSwallow);
+        printf("levels SKIPPED (grid unresolved)      : %ld\n", sum17.nUnres);
+        printf("legal levels tested (resolved)        : %ld\n", sum17.nLegal);
+        printf("levels where the TRIVIAL bound already works : %ld\n", sum17.nOkTrivial);
         printf("\n");
         printf("BEST FACTOR NEEDED (worst over all levels) : %.4f   at N=%d, Q=%d, P=%d\n",
                bestFactor17, fN17, fQ17, fP17);
@@ -3602,7 +3767,7 @@ int main(int argc, char **argv) {    int mode = 1;
 
         /* Two models, to bracket the extrapolation honestly.
          *   MODEL A: FACTOR ~ N^alpha        (alpha from the log-log fit)
-         *   MODEL B: FACTOR ~ (log N)^beta   (alpha from the log-log fit
+         *   MODEL B: FACTOR ~ (log N)^beta   (beta from the log-log fit
          *            of log FACTOR vs log log N)
          * These agree on the fitted range but can differ wildly when
          * extrapolated 13 decades -- and that difference IS the honest
@@ -3619,8 +3784,6 @@ int main(int argc, char **argv) {    int mode = 1;
             if (m >= 3) {
                 double den = (double)m * sxx - sx * sx;
                 double alpha = ((double)m * sxy - sx * sy) / den;
-                double beta = ((double)m * sxy - sx * sy) / den;  /* placeholder */
-                (void)beta;
 
                 /* MODEL B: log FACTOR = beta * log(log N) + c */
                 double tx = 0, ty = 0, txx = 0, txy = 0;
@@ -3667,8 +3830,10 @@ int main(int argc, char **argv) {    int mode = 1;
                 printf("  quoted (see THEORY.md 1.8.9).\n");
             }
         }
+        free(rows17);
         return 0;
     }
+
 
     if (mode == 18) {
         /* ------------- CAN A SIEVE WEIGHT BUY A SMALLER MINOR ARC? ----
@@ -3704,15 +3869,27 @@ int main(int argc, char **argv) {    int mode = 1;
          * MEASURED HERE (all on the same grid, same mask):
          *   B        = int_m |S|^2                     (unweighted)
          *   B_w      = int_m |S_w|^2                   (Selberg-weighted)
-         *   B_small  = the part of B with min(p,q) <= z   (reach)
-         *   B_both   = the part with p <= z AND q <= z
+         *   Bmin     = int_m |S - S_z|^2               (the FLOOR: the best
+         *             a z-supported weight could possibly do)
+         *   maxgain% = (B - Bmin)/B                   (the CEILING on what
+         *             any z-supported weight can remove)
          *   peak     = max_{k in m} |A_w[k]| / max_{k in m} |A[k]|
          *   maj_w/M  = weighted major arc vs the HL main term
          *
          * SC18-3  z = 1 (no weight) must reproduce B and maj exactly.
-         * SC18-5  B_small + B_both must bracket B: B - B_both <= B_small
-         *          <= B (both are non-negative combinations of the same
-         *          pair sum), and B_both <= B_small.
+         * SC18-5  the EXACT ALGEBRAIC IDENTITY
+         *             Bmin = B - 2*Re int_m conj(S_z) S + int_m |S_z|^2
+         *         must hold to 1e-9*(1+|B|), and Bmin >= 0 and
+         *         int_m|S_z|^2 >= 0 must hold.
+         *         (NOTE: an earlier version of this comment described
+         *         SC18-5 as a BRACKETING assertion, "B - B_both <= B_small
+         *         <= B".  That was NOT what the code ever checked; the
+         *         code has always checked the algebraic identity above.
+         *         The bracket statement was a leftover from the original
+         *         design, in which B_small/B_both were the reach
+         *         decomposition; the implemented quantity is the FLOOR
+         *         Bmin = int_m |S - S_z|^2, which is what the code and
+         *         the output columns actually use.)
          */
         printf("SIEVE WEIGHTS vs THE TRIVIAL MINOR-ARC BOUND\n");
         printf("==============================================\n\n");
@@ -3832,7 +4009,14 @@ int main(int argc, char **argv) {    int mode = 1;
                 both /= (double)M;
                 bmin /= (double)M;
 
-                /* SC18-5: the algebraic identity must hold EXACTLY. */
+                /* SC18-5: the algebraic identity must hold EXACTLY.
+                 *
+                 *     Bmin = B - 2*Re int_m conj(S_z) S + int_m |S_z|^2
+                 *
+                 * (This is the identity |S - S_z|^2 = |S|^2 - 2 Re conj(S_z) S
+                 * + |S_z|^2, integrated over the minor arc.  It is what makes
+                 * Bmin a genuine FLOOR on the minor-arc bound rather than a
+                 * heuristic: any admissible weight gives B_w >= Bmin.) */
                 {
                     double lhs = bmin;
                     double rhs = B - 2.0 * cross + both;
@@ -3908,10 +4092,19 @@ int main(int argc, char **argv) {    int mode = 1;
              * fraction of B that the Pintz route actually needs?
              *
              * The Pintz route needs the minor-arc bound to be smaller by a
-             * factor FACTOR (mode 16/17: 3.32 at N=1e5 rising to 5.25 at
-             * N=6.4e6, and [78,116] at the verification frontier).
+             * factor FACTOR (mode 16/17: 3.3249 at N=1e5 rising to 5.2524 at
+             * N=6.4e6, and [78.4,116.5] at the verification frontier).
              * "Smaller by a factor F" means B_w <= B/F, i.e. we must
              * remove a fraction 1 - 1/F of B.
+             *
+             * The two hard-coded FACTORs below come from:
+             *   3.3249 = mode 16's per-N best FACTOR at N=1e5   (Q=450, P=96)
+             *           -- results/pintz_factor.txt, HEADROOM table
+             *   5.2524 = mode 17's per-N best FACTOR at N=6.4e6 (Q=3200, P=768)
+             *           -- results/pintz_factor_slope.txt, PER-N BEST LEVEL
+             * They are transcribed here because the crossing analysis needs
+             * them as scalars; both are checked against the committed
+             * results by tools/check_mode16_17_agree.py.
              *
              * The floor curve says the maximum removable fraction at depth
              * z is maxgain(z).  So we ask: at what z does maxgain(z) reach

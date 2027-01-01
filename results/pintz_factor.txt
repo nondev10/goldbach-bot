@@ -581,6 +581,11 @@ WORST frac over all levels : 0.2128  at N=800000, Q=25, P=8
   (frac is SMALL and DECREASING in N: headroom grows like N^{+0.50}
    while FACTOR NEEDED grows only like N^{+0.09}, so the needed
    improvement becomes a SMALLER share of the available room as N grows.)
+   [NOTE the slope quoted here is the FOUR-POINT fit over
+    N=1e5..8e5 only (+0.0874, the number I used on 12-05); mode 17
+    measures it over 7 points up to N=6.4e6 and gets the GLOBAL
+    slope +0.1111, with LOCAL slopes ranging +0.064..+0.150.
+    Do not mix the two -- see THEORY.md 1.8.9.]
 
 WHAT WE DO NOT CLAIM:
   We do NOT implement a Bombieri-Vinogradov / Vaughan minor-arc bound,

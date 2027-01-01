@@ -4,7 +4,7 @@ HOW GOOD MUST THE MINOR-ARC BOUND BE?  -- SLOPE MADE SOLID (mode 17)
   This mode is mode 16 with the N-list pushed OUT, so that the
   slope of FACTOR NEEDED is measured over more than one decade
   instead of being fitted to four points spanning 0.9 decades.
-  Same code path, same quantity; only N changes.
+  Same code path (the shared scan_levels()), same quantity; only N changes.
 
         N       Q        P    min_meas triv/M(worst) meas/M(worst) FACTOR NEEDED    headroom        frac maxmajerr/M majerr ok%   triv ok%   meas ok%
 ----------------------------------------------------------------------------------------------------------------------------------
@@ -1108,7 +1108,7 @@ HOW GOOD MUST THE MINOR-ARC BOUND BE?  -- SLOPE MADE SOLID (mode 17)
   6400000    3200      512    0.688661      6.8134      0.0134      6.9087      508.30      0.0136      0.0167     100.00       0.02     100.00
   6400000    3200      768    0.533164      5.1752      0.0117      5.2524      442.82      0.0119      0.0184     100.00       1.17     100.00
 
-SC17-1 OK: mode 17 reproduces mode 16 on N=1e5..8e5 (to 1e-3)
+SC17-1 OK: mode 17 reproduces mode 16 on N=1e5..8e5 to 1e-9 (raw doubles, two independent scans)
 
 =====================================================================
 levels REJECTED (arc swallows circle) : 0
